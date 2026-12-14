@@ -28,7 +28,7 @@ Full procedural runbook: <datadir>/.hermes/matrix-gateway-runbook.md (proven end
 
 ## .env configuration
 - $HERMES_HOME/.env is credential-store protected: read_file tool is refused; inspect via terminal (`grep -oE '^[A-Za-z_][A-Za-z0-9_]*' .env` shows keys without values).
-- Append: MATRIX_HOMESERVER (default https://matrix.org), MATRIX_USER_ID (@bot:server), MATRIX_PASSWORD (or MATRIX_ACCESS_TOKEN instead — then USER_ID is optional, learned via whoami), MATRIX_ALLOWED_USERS (comma-separated user ids), MATRIX_DEVICE_ID=HERMES01. Pin the device id — with password login, omitting it mints a NEW device on every gateway restart. `chmod 600 .env` after.
+- Append: MATRIX_HOMESERVER (default https://matrix.org), MATRIX_USER_ID (@bot:server), MATRIX_PASSWORD (or MATRIX_ACCESS_TOKEN instead — then USER_ID is optional, learned via whoami), MATRIX_ALLOWED_USERS (comma-separated user ids), MATRIX_DEVICE_ID=<device-id>. Pin the device id — with password login, omitting it mints a NEW device on every gateway restart. `chmod 600 .env` after.
 - Optional: MATRIX_HOME_ROOM (cron/notification delivery room). MATRIX_REQUIRE_MENTION defaults true in rooms; DMs always work.
 
 ## Start and verify
@@ -46,9 +46,9 @@ Full procedural runbook: <datadir>/.hermes/matrix-gateway-runbook.md (proven end
 - Bot auto-joins invites from allowed users (log: "invited to ... — joining").
 
 ## One-time device hygiene
-- matrix.org quirk: `DELETE /devices/<id>` returns M_UNRECOGNIZED (device deletion broken server-side, re-confirmed 2026-08-25). Clean leftover diagnostic devices in Element UI: log in as the bot → Settings → Security & Privacy → Devices → delete all except the pinned HERMES01 and your own client. (On a different server try the API first — the route may work there.)
+- matrix.org quirk: `DELETE /devices/<id>` returns M_UNRECOGNIZED (device deletion broken server-side, re-confirmed 2026-08-25). Clean leftover diagnostic devices in Element UI: log in as the bot → Settings → Security & Privacy → Devices → delete all except the pinned <device-id> and your own client. (On a different server try the API first — the route may work there.)
 - Every password login (Element or API) mints a device, so user login attempts from a new device show up here too.
-- New-device verification is a dead end on this account: it has NO cross-signing keys and NO recovery key (checked 2026-08-25). When the user hits Element's "Verify your identity" after a new login, neither "verify with another device" (headless HERMES01 can't do the SAS/emoji dance) nor "enter recovery key" (doesn't exist) works. Advise: skip/dismiss the banner — harmless since rooms are plaintext. The only path to a trusted session is "Set up security / create recovery phrase" on that device; if the user creates one, record the key so future logins verify properly.
+- New-device verification is a dead end on this account: it has NO cross-signing keys and NO recovery key (checked 2026-08-25). When the user hits Element's "Verify your identity" after a new login, neither "verify with another device" (headless bot can't do the SAS/emoji dance) nor "enter recovery key" (doesn't exist) works. Advise: skip/dismiss the banner — harmless since rooms are plaintext. The only path to a trusted session is "Set up security / create recovery phrase" on that device; if the user creates one, record the key so future logins verify properly.
 - Probe account device & security state with `scripts/matrix_device_probe.py` (stdlib only, reads MATRIX_* from .env, idempotent via pinned DIAG01 device) — use it before advising, so claims about cross-signing/recovery key are verified, not assumed.
 
 ## Credentials flow (who provides what)

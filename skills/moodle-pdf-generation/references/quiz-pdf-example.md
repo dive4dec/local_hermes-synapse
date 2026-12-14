@@ -177,6 +177,6 @@ foreach ($questions as $q) {
     $qnum++;
 }
 
-$out = '/var/www/moodledata/.hermes/cron/output/irat1_cs2310.pdf';
+$out = '/var/www/moodledata/.hermes/cron/output/<quiztag>_<coursecode>.pdf';
 $pdf->Output($out, 'F');
 echo "PDF created: $out (" . filesize($out) . " bytes)\n";

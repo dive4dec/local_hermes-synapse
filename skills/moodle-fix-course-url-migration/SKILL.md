@@ -16,7 +16,7 @@ When a Moodle course route (WWWROOT path) changes, hardcoded full URLs in page c
 ## Prerequisites
 
 Ask the user for:
-1. **Old URL prefix** — e.g. `https://socratic.cs.<domain>.edu.hk/cs1302eq-26a`
+1. **Old URL prefix** — e.g. `https://<moodle-host>/<coursecode-path>`
 2. **New URL prefix** — e.g. `https://<moodle-host>/<coursecode>-eq`
 
 ## Steps

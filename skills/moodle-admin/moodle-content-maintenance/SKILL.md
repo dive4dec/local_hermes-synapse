@@ -104,7 +104,7 @@ WHERE cm.course = <courseid>
 
 Read the `intro` column, apply `str_replace()` for each old→new slug pair, write back via mysqli. Common replacements:
 - Hub route: `<coursecode>` → `<coursecode>`
-- JupyterBook: `<coursecode>` → `cs1302ai26a`
+- JupyterBook: `<coursecode>` → `<jhub-coursecode>` (the JupyterHub course code)
 - GitHub repo: `<coursecode>` → `<coursecode>`
 
 URL-encoded content (`%3A`, `%2F`) is still text-searchable — `LIKE` matches inside encoded hrefs.

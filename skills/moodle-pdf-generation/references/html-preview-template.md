@@ -216,7 +216,7 @@ $html = <<<HTML
 </html>
 HTML;
 
-$out = '/var/www/moodledata/.hermes/cron/output/irat1_cs2310_preview.html';
+$out = '/var/www/moodledata/.hermes/cron/output/<quiztag>_<coursecode>_preview.html';
 file_put_contents($out, $html);
 echo "HTML written: $out\nQuestions: $total\n";
 ```

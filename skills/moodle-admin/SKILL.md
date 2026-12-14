@@ -69,7 +69,7 @@ cd /var/www/html/public && moosh -n course-restore /tmp/backup.mbz <category_id>
 ```
 
 - `--template` excludes user enrolments, grades, and user-generated content. Use `--fullbackup` for a complete clone including enrolments.
-- `course-restore` auto-creates a new course in the target category with an auto-generated shortname (e.g. `cs1302_25b_1`).
+- `course-restore` auto-creates a new course in the target category with an auto-generated shortname (e.g. `<coursecode>_<term>_1`).
 - Rename the restored course with `moosh -n sql-run "UPDATE mdl_course SET shortname='...', fullname='...' WHERE id=<new_id>"` (no trailing semicolon).
 - Warning messages during restore (e.g. `exifremover_service::flip_gd()`) are non-fatal — files still restore correctly.
 - Verify with `moosh -n course-info <new_id>` (check enrolled users = 0) and `moosh -n course-enrol-list <new_id>`.
