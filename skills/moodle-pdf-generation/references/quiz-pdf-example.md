@@ -1,10 +1,10 @@
 <?php
 define('CLI_SCRIPT', TRUE);
-require_once('<webroot>/config.php');
+require_once('/var/www/html/public/config.php');
 require_once($CFG->libdir . '/tcpdf/tcpdf.php');
 global $DB;
 
-$quizid = 142; // iRAT1 in cs2310_25a
+$quizid = 142; // iRAT1 in <coursecode>
 
 // Fetch questions (Moodle 5.x join: quiz_slots -> question_references(area='slot') -> qbank_entries -> q_versions -> question)
 $sql = "SELECT qs.slot,
@@ -82,7 +82,7 @@ class IRAT_PDF extends TCPDF {
 
 $pdf = new IRAT_PDF('P', 'mm', 'A4', true, 'UTF-8', false);
 $pdf->SetCreator('Hermes Agent');
-$pdf->SetTitle('iRAT1 - CS2310');
+$pdf->SetTitle('iRAT1 - <other-coursecode>');
 $pdf->setPrintHeader(false);
 $pdf->SetMargins(18, 16, 18);
 $pdf->SetAutoPageBreak(true, 16);
@@ -177,6 +177,6 @@ foreach ($questions as $q) {
     $qnum++;
 }
 
-$out = '<datadir>/.hermes/cron/output/irat1_cs2310.pdf';
+$out = '/var/www/moodledata/.hermes/cron/output/irat1_cs2310.pdf';
 $pdf->Output($out, 'F');
 echo "PDF created: $out (" . filesize($out) . " bytes)\n";

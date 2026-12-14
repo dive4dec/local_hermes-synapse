@@ -1,8 +1,4 @@
 <?php
-// Portable params (see skills/_conventions/PORTABLE.md). Override via env; defaults match a standard layout.
-$WEBROOT  = getenv('MHS_WEBROOT')  ?: '/var/www/html/public';
-$DATA_DIR = getenv('MHS_DATA_DIR') ?: '/var/www/moodledata';
-
 /**
  * Extract a quiz's full question data to JSON for the review pipeline.
  * (Templates: /tmp/mock_midterms_data.json + /tmp/mock_cr_extra.json)
@@ -17,10 +13,10 @@ $DATA_DIR = getenv('MHS_DATA_DIR') ?: '/var/www/moodledata';
  *  - ordering correct order: mdl_question_answers.fraction = position (1..N)
  *
  * Usage: edit $quizdefs below, then
- *   cd <datadir>/.hermes && timeout 120 php -d display_errors=1 /tmp/extract_quiz_questions.php
+ *   cd /var/www/moodledata/.hermes && timeout 120 php -d display_errors=1 /tmp/extract_quiz_questions.php
  */
 define('CLI_SCRIPT', true); define('MOODLE_INTERNAL', true);
-require($WEBROOT.'/config.php'); require_once($WEBROOT.'/lib/setup.php');
+require('/var/www/html/public/config.php'); require_once('/var/www/html/public/lib/setup.php');
 global $DB;
 
 // ===== EDIT ME: quizid => label (course 3 = <coursecode> on this box) =====

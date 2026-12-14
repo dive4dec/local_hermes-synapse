@@ -13,7 +13,7 @@ Send genuine outbound email from the phpfpm pod to students or other users.
 
 ## Critical facts (verified — do not re-derive)
 - **Moodle's mail classes are STRIPPED from this build.** `lib/classes/user_mailing.php`, `smtp.php`, `mail.php` are all MISSING; no PHPMailer/Symfony. `core_user_mailing::send_mail()` and `moodle_send_mail()` will fatal. **Never rely on Moodle to send mail.**
-- **Open campus relay:** `<smtp-host>:587` (Sendmail 8.15.1). **No AUTH, no STARTTLS advertised.** Plain TCP → EHLO → MAIL → RCPT → DATA.
+- **Open campus relay:** `smtp.cs.<domain>.edu.hk:587` (Sendmail 8.15.1). **No AUTH, no STARTTLS advertised.** Plain TCP → EHLO → MAIL → RCPT → DATA.
 - **PHP has NO `sockets` extension**, but `stream_socket_client` / `fsockopen` work fine.
 - **Default sender:** `<staff-email>` (Admin User, uid 2).
 - **"250 Message accepted for delivery" = queued, NOT proven delivered.** Same-domain plain-text usually lands in seconds; only the recipient's inbox confirms.
@@ -38,9 +38,9 @@ Send genuine outbound email from the phpfpm pod to students or other users.
 ## Single send — verified PHP (write to /tmp and run)
 ```php
 <?php
-$HOST='<smtp-host>'; $PORT=587;
+$HOST='smtp.cs.<domain>.edu.hk'; $PORT=587;
 $from='<staff-email>'; $fromName='<Instructor-Name>';
-$to='<student-email>'; $toName='<Instructor-Name>';
+$to='<staff-email>'; $toName='<Instructor-Name>';
 $subject='Subject line'; $body="line1\n\nline2";
 
 $c = @stream_socket_client("tcp://$HOST:$PORT", $e, $es, 10);
@@ -51,7 +51,7 @@ $cmd=function($c,$l)use($rd){ fwrite($c,$l."\r\n"); return $rd($c); };
 $ok=function($r,$p){ return strpos($r,$p)===0; };
 
 $rd($c);
-if(!$ok($cmd($c,'EHLO <coursecode>.cityu.local'),'250')) exit("EHLO fail\n");
+if(!$ok($cmd($c,'EHLO <coursecode>.<domain>.local'),'250')) exit("EHLO fail\n");
 if(!$ok($cmd($c,"MAIL FROM:<$from>"),'250'))  exit("MAIL fail\n");
 if(!$ok($cmd($c,"RCPT TO:<$to>"),'250'))       exit("RCPT fail\n");
 if(!$ok($cmd($c,'DATA'),'354'))                 exit("DATA fail\n");
@@ -59,7 +59,7 @@ $headers=[
   "From: $fromName <$from>",
   "To: $toName <$to>",
   'Subject: =?UTF-8?B?'.base64_encode($subject).'?=',   // base64-safe for non-ASCII
-  'Message-ID: <'.uniqid('hermes',true).'@<coursecode>.<domain>>',
+  'Message-ID: <'.uniqid('hermes',true).'@<coursecode>.<domain>.edu.hk>',
   'Date: '.date('r'),
   'MIME-Version: 1.0',
   'Content-Type: text/plain; charset=UTF-8',
@@ -71,7 +71,7 @@ $resp=$rd($c);
 $cmd($c,'QUIT'); fclose($c);
 echo $ok($resp,'250') ? "SENT OK\n$resp" : "FAILED\n$resp";
 ```
-Run: `cd <datadir>/.hermes && timeout 25 php -d display_errors=1 /tmp/send.php`
+Run: `cd /var/www/moodledata/.hermes && timeout 25 php -d display_errors=1 /tmp/send.php`
 
 ## Batch send (group)
 - **One private message per recipient** (set each `RCPT TO` individually). Do NOT use a BCC list — recipients must not see each other, and Reply-To must work.

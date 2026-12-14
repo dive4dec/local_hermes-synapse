@@ -28,9 +28,9 @@ If the script runs, present its three lists (answered / gave up / not reached) a
 
 ## Environment
 
-Moodle webroot `<webroot>`; run as www-data:
+Moodle webroot `/var/www/html/public`; run as www-data:
 ```
-cd <datadir>/.hermes && php /tmp/script.php
+cd /var/www/moodledata/.hermes && php /tmp/script.php
 ```
 Bootstrap with `define('CLI_SCRIPT', true); define('MOODLE_INTERNAL', true); require config.php; require lib/setup.php; global $DB;`.
 

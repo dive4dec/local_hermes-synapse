@@ -67,7 +67,7 @@ the correct recalc API, and a backup→test→restore recipe on the LTI test use
 ## Missing gradebook column — `gradetype = 0` (no value type)
 
 Symptom: an activity (quiz) shows in the course view but has **no column** in the gradebook.
-Diagnosis (read-only SQL; `module` is the numeric FK — quiz = 17):
+Diagnosis (read-only SQL; `module` is the numeric FK — quiz=<quizid>):
 
 ```sql
 -- the item
@@ -79,7 +79,7 @@ SELECT id, name, course, grade FROM mdl_quiz WHERE id = <quizid>;
 SELECT COUNT(*) FROM mdl_quiz_attempts WHERE quiz = <quizid>;
 ```
 
-**Root cause found in the wild (2026-08-27, Mock Exam 25B in <coursecode>, quiz 76):** a quiz
+**Root cause found in the wild (2026-08-27, Mock Exam 25B in <coursecode>, quiz <quizid>):** a quiz
 created/saved with **max grade 0** syncs its grade item to `gradetype = 0` (`GRADE_TYPE_NONE`);
 the item keeps a stale `grademax` (e.g. 100) and may carry leftover `aggregationcoef2` /
 `hidden` from a prior config. Every normal quiz item is `gradetype = 1`.
@@ -91,7 +91,7 @@ anomalies (compare against a healthy sibling item: `hidden`, `aggregationcoef2`)
 `UPDATE grade_items SET gradetype=1` alone — the quiz's `grade=0` would re-break the item on
 the next sync. Finish with `moosh -n cache-clear` and verify the column in the grade report.
 
-**WHY THE COLUMN STAYS HIDDEN EVEN AFTER THE MAX-GRADE FIX (verified 2026-08-28, quiz 76):**
+**WHY THE COLUMN STAYS HIDDEN EVEN AFTER THE MAX-GRADE FIX (verified 2026-08-28, quiz <quizid>):**
 `quiz_grade_item_update()` (mod/quiz/lib.php) re-derives `hidden` from the quiz's review-display
 flags on EVERY save. If marks are only shown AFTER_CLOSE (`reviewmarks`/`reviewmaxmarks`
 bit = 0x10) and the quiz has no `timeclose`, it forces `hidden=1` permanently. Symptoms the
@@ -140,6 +140,18 @@ The gradebook has no native group-grade row; propagate the group score to each m
 3. Set `needsupdate=1` on the item + course item; `moosh -n cache-clear`.
 4. Verify: rows per group = member count; spot-check one member's `finalgrade`; confirm the course total moved by score × weight.
 
+## Grading a team-submission assignment per group (assign module — verified 2026-12-05, Project assign 1 / CM 664, course <cid>)
+
+For `teamsubmission=1` assignments do NOT hand-write `grade_grades` — mirror the UI save on the assign tables and let the module sync the gradebook:
+
+1. Resolve the group's submission: `mdl_assign_submission` (SINGULAR) row with `userid=<uid>`, `groupid=<gid>`, `latest=1`; its online text lives in `mdl_assignsubmission_onlinetext` joined on `assignment` + `submission` (NOT contentbank-style component/area/itemid).
+2. Upsert `mdl_assign_grades` per member (`grade` = group score, `grader` = grader uid). `grade = -1.00000` is the ungraded sentinel; some members may have **no row at all** yet.
+3. One `mdl_assignfeedback_comments` row per member — its `grade` column is a **FK to that member's `assign_grades.id`**, not a score; all members get the same `commenttext` (HTML, format 1).
+4. Run the assign module's grade-update path via the PHP CLI bootstrap (same call the UI save makes) so `grade_grades` (raw=final, `usermodified`=grader) and the course total refresh; then `moosh -n cache-clear`.
+5. Verify per member through the moodle_db MCP (independent connection): assign_grades row, grade_grades row, comment row pointing at the right assign_grades id, and the course-item total moved by score × weight.
+
+Verified reference entry (group16: 4/5 by <uid> Chao ZHAO, per-member comments, no rubric filling written), exact column layouts, rubric shapes, comment conventions, data-intake options (xlsx / CSV / Google Sheet `export?format=csv`) and the flag-don't-fix rule for rubric-line vs final-score mismatches: `grade the assignment live via `mdl_assign_grades` / `mdl_assign_submission` (see gradebook SKILL.md)`.
+
 ## Per-question quiz manual override (mark + comment) — the proper mechanism
 
 When a student's quiz is zeroed for absence-failed-to-explain, the approved notice email
@@ -173,9 +185,9 @@ Key facts (verified 2026-09-22, E-Quiz 2 zeroing for one student):
 API path (works in CLI; all verified live this session):
 ```php
 define('CLI_SCRIPT', true); define('MOODLE_INTERNAL', true);
-require('<webroot>/config.php'); require_once('<webroot>/lib/setup.php');
-require_once('<webroot>/mod/quiz/locallib.php');
-require_once('<webroot>/mod/quiz/classes/quiz_attempt.php');
+require('/var/www/html/public/config.php'); require_once('/var/www/html/public/lib/setup.php');
+require_once('/var/www/html/public/mod/quiz/locallib.php');
+require_once('/var/www/html/public/mod/quiz/classes/quiz_attempt.php');
 $attemptobj = \mod_quiz\quiz_attempt::create($attemptid);   // attempt ID, not userid
 $ref = new ReflectionObject($attemptobj);
 $p = $ref->getProperty('quba'); $p->setAccessible(true);
@@ -199,7 +211,7 @@ This yields `sumgrades=0`, `quiz_grades.grade=0`, `grade_grades.rawgrade=0` AND
 question in the attempt review/grading report. Also fire
 `\mod_quiz\event\question_manually_graded::create([...])->trigger()` per slot
 (the popup fires it; harmless to skip but keep the audit trail).
-Finish (verified 2026-10-06/07): `require_once('<webroot>/lib/gradelib.php');
+Finish (verified 2026-10-06/07): `require_once('/var/www/html/public/lib/gradelib.php');
 grade_regrade_final_grades($courseid);` (undefined-function error without the require)
 to refresh course totals, then `moosh -n cache-clear`, and re-verify all four fields
 (sumgrades / quiz_grades.grade / rawgrade / finalgrade) through the moodle_db MCP —
@@ -233,6 +245,7 @@ Pitfalls hit this session (full recipe + pre-state backup format:
   `get_sequence_check_count()`, `-mark`, `-maxmark`, `:minfraction`,
   `:maxfraction`, `-comment`, `-commentformat`) — the direct `manual_grade()`
   loop above is simpler and equivalent; prefer it.
+- **Batch zeroing (many students/questions): prefer the simple direct-load path** — `question_engine::load_questions_usage_by_activity($usageid)` + `quba->manual_grade()` + explicit `sumgrades` delta + PUBLIC `mod_quiz\quiz_settings(...)->get_grade_calculator()->recompute_final_grade($uid)`; no reflection needed (verified 2026-12-10, 67 questions / 40 students). Full flow + the `-comment` step-data name trap: `references/quiz-manual-grade-override.md` § 2026-12-10 build delta.
 - DB columns come back as STRINGS — `$at->userid !== $userid` (int) is a
   **false** mismatch; compare with `!=`.
 - Always back up `question_attempts` (all columns), its
@@ -253,7 +266,7 @@ Pitfalls hit this session (full recipe + pre-state backup format:
   row is `aggregationstatus='novalue'` with `finalgrade NULL`. So `COUNT(state='finished')`
   overcounts the graded-student population. Drive the *student* distribution from the gradebook
   (`mdl_grade_grades ... AND finalgrade IS NOT NULL`), then reconcile to the quiz by state.
-  (CE-Quiz 1, quiz 58, itemid 60: 203 finished ↔ 201 graded students; the 2 extras were teachers.)
+  (CE-Quiz 1, quiz <quizid>, itemid 60: 203 finished ↔ 201 graded students; the 2 extras were teachers.)
 
 Find the scales + the gradebook item, then bucket both scales:
 

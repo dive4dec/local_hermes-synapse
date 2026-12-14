@@ -31,7 +31,7 @@ Key points:
 
 ## mdl_grade_settings
 
-- Columns: `id, courseid, name, value`. Course 3 only has `minmaxtouse=1`.
+- Columns: `id, courseid, name, value`. Course <cid> only has `minmaxtouse=1`.
 
 ## mdl_choicegroup / options
 

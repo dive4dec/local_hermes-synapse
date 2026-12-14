@@ -14,20 +14,20 @@ Ready-made script: `scripts/cohorts.php` (see linked files). Usage:
 ```
 php <skill_dir>/scripts/cohorts.php <courseid> "<quiz name>" [threshold_pct]
 # example
-cd <datadir>/.hermes && php <datadir>/.hermes/skills/moodle/moodle-equiz-student-status/scripts/cohorts.php 3 "E-Quiz 1" 30
+cd /var/www/moodledata/.hermes && php /var/www/moodledata/.hermes/skills/moodle/moodle-equiz-student-status/scripts/cohorts.php 3 "E-Quiz 1" 30
 ```
 If the script works, STOP here and present the three sections. Only read on to understand/repair it.
 
 ## Environment
-- Moodle webroot: `<webroot>`. Bootstrap any CLI script with:
+- Moodle webroot: `/var/www/html/public`. Bootstrap any CLI script with:
   ```php
   define('CLI_SCRIPT', true);
   define('MOODLE_INTERNAL', true);
-  require('<webroot>/config.php');
-  require_once('<webroot>/lib/setup.php');
+  require('/var/www/html/public/config.php');
+  require_once('/var/www/html/public/lib/setup.php');
   global $DB;
   ```
-- Run as: `cd <datadir>/.hermes && php /tmp/script.php` (www-data).
+- Run as: `cd /var/www/moodledata/.hermes && php /tmp/script.php` (www-data).
 - `<coursecode>` = course id **3**. LTI plugin is `ltigroups` → `mdl_ltigroups_roster`.
 - Do NOT do this through the MCP `moodle_db` `query` tool — it truncates, silently drops data, and rejects keywords. PHP CLI scripts are reliable.
 
@@ -44,7 +44,7 @@ If the script works, STOP here and present the three sections. Only read on to u
 3. **Attempts**: `mdl_quiz_attempts` where `quiz=quizid AND preview=0`; **submitted** = `timefinish > 0` (NULL/0 = abandoned mid-attempt → count as not submitted).
 4. **Cohort A**: submitted + enrolled + `finalgrade / quiz.grade <= threshold`. List `finalgrade`/`quiz.grade` (and raw sumgrades for reference).
 5. **Cohort B**: enrolled + no submitted attempt.
-6. **Cohort C**: `mdl_ltigroups_roster` where `courseid=course AND (userid IS NULL OR userid = 0)` — `userid` gets filled on the student's first LTI launch (which auto-enrolls them). `assignments` is JSON like `{"Lec":"C01","Lab":"T03"}`.
+6. **Cohort C**: `mdl_ltigroups_roster` where `courseid=course AND (userid IS NULL OR userid=<uid>)` — `userid` gets filled on the student's first LTI launch (which auto-enrolls them). `assignments` is JSON like `{"Lec":"C01","Lab":"T03"}`.
 7. **Exclusions for real-student counts**: membership in the `helpers` group, email contains `ltitest`, email `@example.com`. Show them tagged, not deleted.
 8. **Enrich** with course groups (Lab / Lec / project) via `mdl_groups_members` → `mdl_groups` (courseid-scoped).
 9. **Sanity check before presenting**: `submitted + not-attempted == enrolled` (modulo grade-pending note); spot-check 2–3 students' % against the gradebook UI; confirm the count of `'0.00000'` grade rows matches the count of 0%- scorers.

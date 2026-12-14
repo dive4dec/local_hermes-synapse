@@ -9,7 +9,7 @@ error_reporting(E_ALL);
 ini_set('display_errors', '1');
 
 // ===== ADAPT THESE for your campus =====
-$host = getenv('SMTP_HOST') ?: '<smtp-host>';
+$host = getenv('SMTP_HOST') ?: 'smtp.cs.<domain>.edu.hk';
 $port = (int)(getenv('SMTP_PORT') ?: 587);
 $defaultFrom = getenv('SMTP_FROM') ?: '<staff-email>';
 $ehloName = getenv('EHLO_HOST') ?: 'your-campus.local';

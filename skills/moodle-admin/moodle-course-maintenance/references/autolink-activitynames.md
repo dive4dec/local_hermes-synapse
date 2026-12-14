@@ -52,8 +52,8 @@ unmodified **control** context in the same logged-in run.
 
 ```php
 define('CLI_SCRIPT', true); define('MOODLE_INTERNAL', true);
-require('<webroot>/config.php');
-require_once('<webroot>/lib/setup.php');
+require('/var/www/html/public/config.php');
+require_once('/var/www/html/public/lib/setup.php');
 global $USER; $USER = get_admin();          // needed for has_view()/uservisible checks
 $ctx = context_module::instance(<CMID>);    // any CM in the course; ideally the one you're editing
 echo format_text('students must use the **SEB on a Lab PC** to do the test.',
@@ -62,7 +62,7 @@ echo format_text('students must use the **SEB on a Lab PC** to do the test.',
 
 Read the emitted `<a class="autolink" title="X" href="...">` tags. For a rename that is
 *intended* to move the link, confirm `href`/`title` now point at the right CM.
-Verified 2026-08-29 (CE-Quiz intros, cmid 146 context):
+Verified 2026-08-29 (CE-Quiz intros, cmid=<qbank-cmid> context):
 - OLD `**Safe Exam Browser on a Lab PC**` → `Safe <a class="autolink" title="Exam"
   href=".../mod/quiz/view.php?id=108">Exam</a> Browser on a Lab PC`
 - NEW `**SEB on a Lab PC**` → `<a class="autolink" title="SEB"

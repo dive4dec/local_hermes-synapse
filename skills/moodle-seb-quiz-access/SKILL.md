@@ -3,11 +3,11 @@ name: moodle-seb-quiz-access
 description: "Diagnose and fix Safe Exam Browser (SEB) access issues for Moodle quizzes. Covers config key mismatches, template assignment, and SEB modes."
 ---
 
-# Moodle SEB Quiz Access
+# Moodle <Student>
 
 Diagnose and fix Safe Exam Browser access failures for Moodle quizzes.
 
-## SEB Modes (`requiresafeexambrowser`)
+## <Student> (`requiresafeexambrowser`)
 
 | Value | Constant | Description |
 |---|---|---|
@@ -22,9 +22,9 @@ Diagnose and fix Safe Exam Browser access failures for Moodle quizzes.
 - `quizaccess_seb_quizsettings` — per-quiz SEB settings (`quizid`, `cmid`, `templateid`, `requiresafeexambrowser`)
 - `quizaccess_seb_template` — SEB templates (`id`, `name`)
 
-## SEB Plugin Location
+## <Student>
 
-`<webroot>/mod/quiz/accessrule/seb/`
+`/var/www/html/public/mod/quiz/accessrule/seb/`
 
 ## Common Error: "Invalid SEB config key"
 
@@ -51,13 +51,12 @@ foreach ($settings as $s) {
 
 Always purge caches after: `php admin/cli/purge_caches.php`
 
-## SEB Config Key Flow
+## <Student> Flow
 
 1. Quiz defines SEB settings (manually, template, or uploaded file)
 2. Moodle generates a config key hash from the settings
 3. Student downloads/receives the SEB config (via `seb://` launch link or HTTP download)
-4. SEB sends the config key back in HTTP headers when accessing the quiz
-5. Moodle validates the received key matches the stored key
+4. SEB sends the config key back in HTTP headers when accessing the quiz <quizid>. Moodle validates the received key matches the stored key
 
 If the student opens SEB with a stale config, the keys won't match and access is denied.
 
@@ -76,4 +75,4 @@ $logs = $DB->get_records('logstore_standard_log',
 - Multiple users with the same name exist as separate accounts (check user id, not just name)
 - `mdl_quiz` has no SEB columns — settings are in `quizaccess_seb_quizsettings`
 - The `showseblinks` global config controls which buttons appear: `seb` = Launch SEB button, `http` = Download config button
-- **Do not deduce a campus/lab IP range from a single observed IP.** A single address (e.g. `<lab-ip>`) proves nothing about the subnet; on this site the logstore only ever showed that ONE `175.159.*` address, so the valid lab range must come from the lab's network docs, not from logs. `175.159.*` is not within `MOODLE_AUDIT_CAMPUS_IPS` (10/8, 144.214/16, 172.16/12), so audits flag it non-campus until the user adds the lab's real CIDR(s) to `.env`.
+- **Do not deduce a campus/lab IP range from a single observed IP.** A single address (e.g. `<ip>`) proves nothing about the subnet; on this site the logstore only ever showed that ONE `175.159.*` address, so the valid lab range must come from the lab's network docs, not from logs. `175.159.*` is not within `MOODLE_AUDIT_CAMPUS_IPS` (10/8, 144.214/16, 172.16/12), so audits flag it non-campus until the user adds the lab's real CIDR(s) to `.env`.

@@ -54,4 +54,4 @@ Works reliably:
 
 ## Cross-checks that resolved ambiguity this session
 - `mdl_quiz.grade` (gradebook max, e.g. 80) ≠ the question-mark scale that `sumgrades` is on (e.g. 22). Authoritative quiz % = `mdl_grade_grades.finalgrade` for the quiz's `mdl_grade_items` row (already rescaled). Derive the true question max from one known-correct pair: `raw / (finalgrade / quiz.grade)`.
-- CE-Quiz 1 (quiz 58) layout: slot 1 = "Information" (0 marks), slot 2 = first real question, 4 marked questions total (slots 2–5, 1 mark each).
+- CE-Quiz 1 (quiz <quizid>) layout: slot 1 = "Information" (0 marks), slot 2 = first real question, 4 marked questions total (slots 2–5, 1 mark each).

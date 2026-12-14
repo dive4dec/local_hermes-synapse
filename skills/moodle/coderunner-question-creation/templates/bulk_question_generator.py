@@ -11,17 +11,12 @@ Usage:
 
 DO NOT import the XML until this prints "0 failure(s)".
 """
-import os, sys
+import sys
 from xml.sax.saxutils import escape
 
-# Portable bootstrap (see skills/_conventions/PORTABLE.md). The CODE RUNNER PROTOTYPE name
-# is course-specific — override via MHS_CODE_RUNNER_PROTOTYPE if your instance uses a different one.
-WEBROOT = os.environ.get("MHS_WEBROOT", "/var/www/html/public")
-RUNNER  = os.environ.get("MHS_CODE_RUNNER_PROTOTYPE", "python3_cs1302_prototype")
-
 OUT_XML = sys.argv[1] if len(sys.argv) > 1 else "/tmp/batch.xml"
-CATEGORY = "<coursecode> Exam 26//27 Sem A"   # EDIT per course/exam; literal '/' MUST be '//' in the path
-RUNNER   = RUNNER                       # from MHS_CODE_RUNNER_PROTOTYPE (Sem-B prototype name)
+CATEGORY = "<coursecode> Exam 26//27 Sem A"   # literal '/' MUST be '//' in the path
+RUNNER   = "python3_<coursecode>_prototype"   # Sem B style (assert-based testcode)
 
 # ---------------------------------------------------------------------------
 # QUESTIONS — one entry per new question. testcases are strings of Python

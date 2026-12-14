@@ -58,7 +58,20 @@ Write it to `<hermes>/cron/output/<skill>-teaching-packet.md`. (Assembling it: u
 small PHP/Python builder that reads the skill files and inlines them — do not paste
 by hand.)
 
-## 5. Deliver
+## 5. Lightweight variant — a self-contained chat prompt (no skill install)
+
+When the user asks for "the prompt to apply this on the other instance" (e.g. "give the prompt to apply ask-hermes / grade-only access to their project assignment"), the deliverable is a **single paste-ready instruction block** for the other instance's chat — not a teaching packet. Proven structure (2026-11-21, project-assignment grade-only grant):
+
+1. **Task line** — what to achieve, on which activity, for which group (resolve the group **by name in the target course**, never assume a group id).
+2. **Step 0 — read-only discovery, no writes:** confirm course/activity (by section name + `teamsubmission` etc.), compute the module context, check the activity's groupmode, list the target group's members with their course roles (teachers already have the capability — only student-role members need the grant; flag LTI test accounts for the user's call), and **look up the role id by shortname** (`teacher`) — do NOT assume `roleid=4` — then verify that role's capability set on the target module matches the intent (e.g. grade-only = has `:grade`/`:view`/`:viewgrades`, NO `:submit`/`:delete`; if it differs, stop and report).
+3. **Step 1 — dry run (reversible):** one sacrificial assignment row + capability checks **in a separate fresh CLI process** (same-process reads a stale capability cache) + leak checks (the capability must NOT appear at course level or on another activity) + delete the test row + report the numbers.
+4. **Step 2 — list the exact changes and wait for explicit confirmation** (row count, table, context, reversibility note).
+5. **Step 3 — apply idempotently, read back, cache-clear, re-verify one real member in a fresh process.**
+6. **Known-traps section** — carry over the source build's schema traps relevant to the mechanism (e.g. no `override` column on `role_assignments`, no `viewallsubmissions` capability → "the per-activity teacher-role assignment is the working mechanism, the cap-override route does not take effect"), plus the standard post-write `moosh -n cache-clear`.
+
+Rules: everything course-specific (course id, cmid, context id, role id, group name) must be **discovered on the target box, never hard-coded** — same generalization discipline as step 2 above, applied to the prompt. The confirmation gate (step 2) is mandatory: the other instance inherits the list-then-confirm rule, it does not get to auto-apply.
+
+## 6. Deliver
 - `hermes send --list` to see configured targets. If the other instance's channel is
   configured, `hermes send --to <target>` the packet.
 - Otherwise give the user the file path. Note the **permissions**: skill/packet files

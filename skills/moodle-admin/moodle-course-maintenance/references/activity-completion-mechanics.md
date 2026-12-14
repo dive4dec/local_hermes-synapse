@@ -30,9 +30,9 @@ auto-completed via Receiving a grade + Receiving a passing grade.
 - **<coursecode> (3):** Mock Exams cm 111–116, 218 — flags missing, gradepass already 30.
   Mock Midterms cm 133 (gradepass 6, flags missing), 134–138 (gradepass **0 → 6** + flags).
   cm 217 (25B midterm) = correct reference.
-- **<other-coursecode> (7):** all Mock Exams cm 637–643 and Mock Midterms cm 624–630 — flags missing;
+- **<coursecode> (7):** all Mock Exams cm 637–643 and Mock Midterms cm 624–630 — flags missing;
   midterm gradepass 0→6 on cm 625–629 (25A/25B already 6).
-- **Anomaly:** Mock Exam (25B) in course <other-coursecid> (cm 637) has quiz max grade 0 (gi 228).
+- **Anomaly:** Mock Exam (25B) in course 7 (cm 637) has quiz max grade 0 (gi 228).
 - **Legacy "Mock Exam/Midterm 2020–2025" have NO grade items** → cannot support pass-grade
   completion at all.
 - **Duplicate CMs in course <cid>** (cloning leftovers): 25B midterm cm 153 (completion=1) & 217 (completion=2);
@@ -40,9 +40,9 @@ auto-completed via Receiving a grade + Receiving a passing grade.
   Always list cm + `cm.visible` before bulk edits to scope to the live CM.
 - Availability rules: checked 2026-08-28 — NO availability conditions in courses 3/7 reference these Mock cmids.
 
-**Status (2026-08-28, RESOLVED):** Course 3 (<coursecode>) — all 13 rows APPLIED and verified
+**Status (2026-08-28, RESOLVED):** Course <cid> (<coursecode>) — all 13 rows APPLIED and verified
 through the real completion engine (see "Verify with the real engine" below); pre-change backup
-at `/tmp/mock_completion_backup_20260828_134450.json`. Course 7 (<other-coursecode>) — **NOT applied**:
+at `/tmp/mock_completion_backup_20260828_134450.json`. Course <other-cid> (<coursecode>) — **NOT applied**:
 user chose to delete the whole course instead (delete still pending — it has 3 active
 enrolments, 6 quiz attempts, 110 CMs; soft vs hard not yet chosen). Duplicates + legacy
 2020–2025 mocks were left alone per user. Re-check live state before any course-7 or duplicate
@@ -53,7 +53,7 @@ work in a later session.
 1. Back up the affected rows (SELECT * for the cmids + grade item ids → /tmp file).
 2. Direct SQL: `UPDATE mdl_course_modules SET completiongradeitemnumber=0, completionpassgrade=1 WHERE id IN (...)`;
    `UPDATE mdl_grade_items SET gradepass=6.00000 WHERE id IN (...)`.
-3. `cd <webroot> && moosh -n cache-clear` (+ `core_coursemodinfo` purge — completion
+3. `cd /var/www/html/public && moosh -n cache-clear` (+ `core_coursemodinfo` purge — completion
    state is served through the cm info cache).
 4. **Verify in the UI**: open each quiz's Activity completion form (checkbox + sub-option rendered)
    and one grade report for a test user (a failing-score student should show the pass rule incomplete).

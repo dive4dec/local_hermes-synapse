@@ -1,22 +1,20 @@
 #!/usr/bin/env python3
 """Harness: run every distinct coderunner model answer against its real test suite.
 
-INPUT: /tmp/mock_midterms_data.json — shape:
-  { "quizdefs": {qid: name}, "questions": [ {slot, maxmark, qid, name, qtype,
-     questiontext, coderunner: {answer, answerpreload, globalextra, language, ...},
-     tests: [ {testtype, display, mark, testcode, stdin, expected}, ... ],
-     answers: [ {answer, fraction, feedback}, ... ]
-     ] } ] }
-  NOTE (Moodle 5.2): MCQ/match/ordering choices come from mdl_question_answers
-  (column `question`, NOT `questionid`). `mdl_qtype_multichoice_options` is
-  SETTINGS ONLY on 5.2 — reading choices from it yields answertext=None rows.
-  Build the JSON with templates/extract_quiz_questions.php.
+INPUT: <outtag>_data.json from templates/extract_quiz.php — shape:
+  { "quizid": N, "slotmap": [ {slot, page, mark, dver, qid, name, qtype} ],
+    "questions": [ {qid, name, qtype, questiontext, generalfeedback,
+     coderunner: {answer, answerpreload, globalextra, twigall,
+     templateparamslang, templateparamsevald},
+     tests: [ {testtype, display, mark, testcode, stdin, expected}, ... ] } ] }
+  (maxmark is merged from slotmap at load time; older JSON that already
+  carries maxmark on each question also works.)
 
 Semantics (see references/moodle52-schemas.md):
   - each test = fresh python process: decoded answer + '\n' + testcode
   - Scratchpad-JSON answers: join answer_code[]
   - Twig answers/templateparams: rendered with a dummy student (John / SMITH /
-    <student-email>)
+    <staff-email>)
   - combinator questions: order = testcode THEN answer (handle per-template)
   - grader: per-line rstrip; empty expected => pass iff rc==0 and stderr empty
 
@@ -27,11 +25,18 @@ rendering produces false failures.
 """
 import json, subprocess, re, os, sys
 
-PY = $DATA_DIR.'/.hermes/venv/bin/python3'
+PY = '/var/www/moodledata/.hermes/venv/bin/python3'
 DATA = sys.argv[1] if len(sys.argv) > 1 else '/tmp/mock_midterms_data.json'
 OUT = sys.argv[2] if len(sys.argv) > 2 else '/tmp/mock_run_results.json'
 d = json.load(open(DATA))
 qs = d['questions']
+# extract_quiz.php puts the per-slot marks in d['slotmap'] (list of
+# {slot, mark, qid, ...}) — merge them into the questions so the maxmark
+# lookup below works. (Older JSON already carries maxmark on each question.)
+if isinstance(d.get('slotmap'), list):
+    _marks = {str(s['qid']): s.get('mark') for s in d['slotmap']}
+    for _q in qs:
+        _q.setdefault('maxmark', _marks.get(str(_q['qid'])))
 
 def clean(s):
     lines = [ln.rstrip() for ln in s.split('\n')]
@@ -43,10 +48,10 @@ DUMMY = {
     '{{ STUDENT.lastname ~ \' \' ~ STUDENT.firstname }}': 'SMITH John',
     '{{ STUDENT.lastname }}': 'SMITH',
     '{{ STUDENT.firstname }}': 'John',
-    '{{ STUDENT.email }}': '<student-email>',
+    '{{ STUDENT.email }}': '<staff-email>',
     '{{ firstname }}': 'John',
     '{{ lastname }}': 'SMITH',
-    '{{ email }}': '<student-email>',
+    '{{ email }}': '<staff-email>',
 }
 def twig(s):
     if not s:

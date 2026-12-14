@@ -12,7 +12,7 @@ internal `q.name` in the header (unlike the student paper, which omits it).
 - QUESTION HEADER `defaultmark` = **raw DB value** `{$r->defaultmark} mark` (e.g. `1.0000000`). Do NOT reformat it — a 2-dp attempt inside the heredoc produced a fatal "marks not working" bug (see SKILL.md Pitfalls: ⚠️ Heredoc PHP trap).
 
 ## Prereqs
-- Run from a dir that can `require_once('<webroot>/config.php')` (web root is `<webroot>`).
+- Run from a dir that can `require_once('/var/www/html/public/config.php')` (web root is `/var/www/html/public`).
 - `format_text()` needs `$CFG->libdir . '/weblib.php'`.
 - Convert with dompdf: `php /tmp/pdfgen/convert_solutions.php` (one-time `composer require dompdf/dompdf` in its dir).
 
@@ -23,12 +23,12 @@ internal `q.name` in the header (unlike the student paper, which omits it).
 define('CLI_SCRIPT', true);
 $_SERVER['REQUEST_URI'] = '/edb/';
 $_SERVER['SCRIPT_NAME'] = '/edb/admin/cli/foo.php';
-require_once('<webroot>/config.php');
+require_once('/var/www/html/public/config.php');
 global $CFG, $DB;
 require_once($CFG->libdir . '/clilib.php');
 require_once($CFG->libdir . '/weblib.php');
 
-$quizid = 142; // cs2310_25a iRAT1 — set to target quiz
+$quizid = 142; // <coursecode> iRAT1 — set to target quiz
 
 $sql = "SELECT DISTINCT qv.questionid AS qid, q.qtype, q.name, q.questiontext, q.questiontextformat, q.defaultmark
         FROM mdl_quiz_slots s
@@ -227,7 +227,7 @@ $html = <<<HTML
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>CS2310_25a iRAT 1 — SOLUTIONS</title>
+<title><coursecode> iRAT 1 — SOLUTIONS</title>
 <style>
   @page { size: A4; margin: 16mm 14mm; }
   * { box-sizing: border-box; }
@@ -294,7 +294,7 @@ $html = <<<HTML
 </body>
 </html>
 HTML;
-$out = '<datadir>/.hermes/cron/output/irat1_cs2310_solutions.html';
+$out = '/var/www/moodledata/.hermes/cron/output/irat1_cs2310_solutions.html';
 file_put_contents($out, $html);
 echo "HTML written: $out\nQuestions: $total\n";
 ```

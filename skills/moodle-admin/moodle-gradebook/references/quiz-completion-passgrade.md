@@ -40,7 +40,7 @@ $giids = [/* ... */];          // grade_items ids (verify each row's iteminstanc
 // 3) $DB->execute("UPDATE {grade_items} SET gradepass=6.00000 WHERE id IN (...)");
 // 4) read back and assert; then:
 ```
-`cd <webroot> && moosh -n cache-clear`
+`cd /var/www/html/public && moosh -n cache-clear`
 
 **Pitfall hit:** `$DB->execute()` returns **boolean true on success, NOT a rowcount** —
 `if ($n !== 13)` falsely reports "1 row updated" when 13 rows actually changed. Verify by
@@ -64,7 +64,7 @@ $details = (new core_completion\cm_completion_details($completioninfo, $cminfo, 
   AND `completionpassgrade` after the fix.
 - Per student: `$details['completionpassgrade']->status` → 2=PASS, 3=FAIL, 0=INCOMPLETE.
 - Resolve the item exactly as the engine does:
-  `grade_item::fetch(['courseid' => <cid>,'itemtype'=>'mod','itemmodule'=>'quiz','iteminstance'=>$quizid,'itemnumber'=>0])`.
+  `grade_item::fetch(['courseid'=>3,'itemtype'=>'mod','itemmodule'=>'quiz','iteminstance'=>$quizid,'itemnumber'=>0])`.
 - Bootstrap notes for CLI scripts: `completion_info` needs no import (it's in
   lib/completionlib.php loaded by config); `grade_item` needs
   `require_once($CFG->libdir.'/gradelib.php')`; `course_get_course()` does not exist —
@@ -80,7 +80,7 @@ for no-grade) produces false mismatches — NULL means "no grade recorded" = INC
 
 - Every mock quiz's `grade_grades` rows exist for the 2 LTITEST accounts (users 496/497)
   but with NULL raw/final — placeholder rows from enrolment, not real scores.
-- Duplicate CMs exist for some quizzes (e.g. quiz 75 has cm 153 AND cm 217; quiz 51/52/54
+- Duplicate CMs exist for some quizzes (e.g. quiz <quizid> has cm 153 AND cm 217; quiz <quizid>/52/54
   have hidden duplicates 102/104/107). Completion is per-CM, so duplicates each need the fix —
   the user chose to leave duplicates alone.
 - Legacy "Mock Exam/Midterm (2020–2025)" quizzes have NO grade item rows at all → cannot

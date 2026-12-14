@@ -237,7 +237,7 @@ SET lti.coursemodule = cm.id;
 The `ltigroups` plugin syncs a student roster (pushed from the course schedule) and auto-creates Moodle accounts on first LTI launch. Tables (verified 2026-08-29, course <cid>):
 
 - **`mdl_ltigroups_roster`** — `id, courseid, eid, assignments, userid, timesynced, timecreated`
-  - `eid` = the student's **CityU email** (the join key; the roster stores NO display name)
+  - `eid` = the student's **institutional email** (the join key; the roster stores NO display name)
   - `assignments` = JSON of group assignments, e.g. `{"Lec":"C01","Lab":"T01"}`
   - `userid` = NULL/0 → **student has never logged in via LTI** (no account auto-created yet); set → account exists, `timesynced` = when it was linked
 - **`mdl_ltigroups_config`** — `id, courseid, joinkey, staged`
@@ -248,13 +248,13 @@ The `ltigroups` plugin syncs a student roster (pushed from the course schedule) 
 ```sql
 SELECT id, eid, assignments
 FROM mdl_ltigroups_roster
-WHERE courseid = <courseid> AND (userid IS NULL OR userid = 0)
+WHERE courseid = <courseid> AND (userid IS NULL OR userid=<uid>)
 ORDER BY assignments, eid;
 ```
 
 **Pitfalls (verified 2026-08-29):**
-- **Test accounts pollute the "never logged in" list.** The course-3 roster contains tester emails (`e_lti_test0@<domain>`, `e_lti_test2@<domain>`, `e_lti_test1@<domain>`). Two of them *do* have auto-created accounts (Bob LTITEST user 22, Chris LTITEST user 23, usernames `enrol_lti…`) yet their roster rows still show `userid` NULL. Cross-check each unlinked email against `mdl_user` (`SELECT u.id FROM mdl_user u WHERE u.email = r.eid`) and report test accounts separately from real students.
-- The roster carries only email + Lec/Lab assignment — **not the student's name**. Derive a display name from the email prefix (CityU convention: `firstname-initiallastnameN-c`) or join `mdl_user` for linked rows only.
+- **Test accounts pollute the "never logged in" list.** The course-3 roster contains tester emails (`<staff-email>`, `<staff-email>`, `<staff-email>`). Two of them *do* have auto-created accounts (<test-user> LTITEST user 22, <test-user> LTITEST user 23, usernames `enrol_lti…`) yet their roster rows still show `userid` NULL. Cross-check each unlinked email against `mdl_user` (`SELECT u.id FROM mdl_user u WHERE u.email = r.eid`) and report test accounts separately from real students.
+- The roster carries only email + Lec/Lab assignment — **not the student's name**. Derive a display name from the email prefix (<student-number>onvention: `firstname-initiallastnameN-c`) or join `mdl_user` for linked rows only.
 - Don't conflate roster size (212) with enrolled-student counts (182): the roster includes not-yet-logged-in + test rows; the enrolment count includes LTI auto-provisioned accounts.
 
 ## Stable user identity for LTI tools (JupyterHub) — don't key on email
@@ -272,7 +272,7 @@ If a downstream tool (JupyterHub, a grade service, …) needs a **stable** per-s
 **The proper fix (apply only after user confirmation):** patch `auth/lti/auth.php` to persist the platform's stable id:
 - `create_new_account()`: set `$user->idnumber = $userdata['person_sourcedid'] ?? null;`
 - `update_user_account()`: add `'idnumber' => $userdata['person_sourcedid']` to the sync array, **only when the claim is present** (so a missing claim never blanks an existing idnumber).
-Then `idnumber` self-populates on each student's next launch (passive), or you backfill in one shot from a student-number↔email mapping. After that, `lis_person_sourcedid` carries the CityU student number to the tool, with `user_id` / `ext_user_username` as fallbacks. Before relying on it, log one live launch's claims to confirm what the platform actually puts in `person_sourcedid` (expected: the CityU student number, per the 8 legacy accounts).
+Then `idnumber` self-populates on each student's next launch (passive), or you backfill in one shot from a student-number↔email mapping. After that, `lis_person_sourcedid` carries the <institution> student number to the tool, with `user_id` / `ext_user_username` as fallbacks. Before relying on it, log one live launch's claims to confirm what the platform actually puts in `person_sourcedid` (expected: the <institution> student number, per the 8 legacy accounts).
 
 **Knock-on effect on the group-sync roster (verified 2026-09-10):** `local/ltigroups` matches roster rows to accounts **by email** (`sync.php:45`). When the LTI sync flips a student's account email away from the roster's `eid`, that roster row's `userid` link goes **NULL** even though the account still exists (uid 618's roster row showed `userid = NULL` while the account was live). Same root cause as the email problem; making identity key on `idnumber`/`sub` instead of email fixes both.
 

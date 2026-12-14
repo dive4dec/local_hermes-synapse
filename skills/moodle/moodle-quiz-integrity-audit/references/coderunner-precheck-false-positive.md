@@ -4,9 +4,9 @@ The audit that flagged a real working student. Keep this as the calibration for
 "am I counting the right verification signal?"
 
 ## What happened
-An audit of E-Quiz 1 (quiz 57, <coursecode>) counted self-verification as
+An audit of E-Quiz 1 (quiz <quizid>, <coursecode>) counted self-verification as
 `state='complete'` steps only (the adaptive-behaviour state set by an MC "Check").
-a student (attempt 15707) came out as "3 checks, 58%, no verification on
+<Student> (attempt 15707) came out as "3 checks, 58%, no verification on
 essentially all code questions" and landed in the suspicion list. The instructor
 checked the quiz review page and objected: the student had prechecked a lot.
 
@@ -25,7 +25,7 @@ checked the quiz review page and objected: the student had prechecked a lot.
 - Attempt 15707 raw data: state histogram
   `{todo:127, complete:3, finished:1, gradedright:7, gradedpartial:8, gradedwrong:1}`
   but **96 `-precheck` rows** — per-slot precheck counts on the code slots:
-  s12=2, s13=12, s14=23, s15=4, s16=11, s17=44. The "3 checks" were 3 MC Checks;
+  s12=2, s13=12, s14=23, s15=4, s16=11, s17=44. The "3 checks" were 3 <Student>;
   the 96 Prechecks were invisible to the metric.
 
 ## Corrected metric
@@ -46,7 +46,7 @@ GROUP BY qast.questionattemptid;
 in one pass — note a LEFT JOIN multiplies rows when a step has multiple
 step_data rows; count distinct stepids or the flag column, not raw rows.)
 
-After the fix the same student ranked 183/186 (bottom) — correctly unflagged. The
+After the fix <Student> ranked 183/186 (bottom) — correctly unflagged. The
 true survivors of E-Quiz 1's "few verifications" signal were students with
 **0 MC-Checks** (e.g. 10 MC + 0 checks + 12–15 code Prechecks, 91–100%,
 12–53 min) — the anomaly moved to the MC side, where skipping Check is

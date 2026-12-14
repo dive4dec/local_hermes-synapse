@@ -1,20 +1,20 @@
-# <course>_25b Question Bank Diagnostic (2026-07-26)
+# <coursecode> Question Bank Diagnostic (2026-07-26)
 
 ## Context structure discovered
 
-Course `<course>_25b` (course id=2) contexts:
+Course `<coursecode>` (course id=2) contexts:
 - `id=5`: contextlevel=30 (category), instanceid=2, path=/1/5
 - `id=7`: contextlevel=80 (block), instanceid=2, path=/1/7
 - `id=17`: contextlevel=50 (course), instanceid=2, path=/1/3/17
 - `id=18`: contextlevel=70 (course-module), instanceid=2, path=/1/3/17/18
 
-**Key finding:** Question categories for this course live under `contextid=18` (level=70, course-module), NOT under the course-level context (17, level=50). This means naive queries checking `contextlevel=50` will return 0 categories.
+**Key finding:** Question categories for this course live under `contextid=<ctx-main>` (level=70, course-module), NOT under the course-level context (17, level=50). This means naive queries checking `contextlevel=50` will return 0 categories.
 
 ## Findings
 
 | Metric | Value |
 |---|---|
-| Question categories (contextid=18) | 33 |
+| Question categories (contextid=<ctx-main>) | 33 |
 | Questions in bank | 2,127 |
 | Quizzes | 37 |
 | Quiz slots | 405 |

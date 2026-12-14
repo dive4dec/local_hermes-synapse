@@ -109,7 +109,7 @@ timemodified, createdby, modifiedby`
 | combinator | `iscombinatortemplate=1` | template iterates `TESTCASES`; order = **testcode THEN student answer** |
 
 Dummy student for Twig rendering: firstname `John`, lastname `SMITH`,
-email `<student-email>`. `STUDENT.lastname` is UPPERCASED by the
+email `<staff-email>`. `STUDENT.lastname` is UPPERCASED by the
 `|upper` filter in some questions — replicate that.
 
 ## EqualityGrader (default grader) exact rule

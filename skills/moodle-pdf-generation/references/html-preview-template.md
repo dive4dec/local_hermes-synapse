@@ -18,19 +18,19 @@ and print to PDF" and no headless browser is available.
   don't overlap labels (`.opt p{display:inline}`, `.qstem p{margin:0 0 6px}`,
   `code`/`pre.code` get `white-space:pre-wrap; word-break:break-word`).
 
-## Generator (verified 2026-07-14, iRAT1 / quiz id 142)
+## Generator (verified 2026-07-14, iRAT1 / quiz <quizid>)
 
 ```php
 <?php
 define('CLI_SCRIPT', true);
 $_SERVER['REQUEST_URI'] = '/edb/';
 $_SERVER['SCRIPT_NAME'] = '/edb/admin/cli/foo.php';
-require_once('<webroot>/config.php');
+require_once('/var/www/html/public/config.php');
 global $CFG, $DB;
 require_once($CFG->libdir . '/clilib.php');
 require_once($CFG->libdir . '/weblib.php');
 
-$quizid = 142; // cs2310_25a iRAT1 — set to target quiz
+$quizid = 142; // <coursecode> iRAT1 — set to target quiz
 
 $sql = "SELECT DISTINCT qv.questionid AS qid, q.qtype, q.name, q.questiontext, q.questiontextformat, q.defaultmark
         FROM mdl_quiz_slots s
@@ -158,7 +158,7 @@ $html = <<<HTML
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>CS2310_25a iRAT 1 — Preview</title>
+<title><coursecode> iRAT 1 — Preview</title>
 <style>
   @page { size: A4; margin: 16mm 14mm; }
   * { box-sizing: border-box; }
@@ -216,7 +216,7 @@ $html = <<<HTML
 </html>
 HTML;
 
-$out = '<datadir>/.hermes/cron/output/irat1_cs2310_preview.html';
+$out = '/var/www/moodledata/.hermes/cron/output/irat1_cs2310_preview.html';
 file_put_contents($out, $html);
 echo "HTML written: $out\nQuestions: $total\n";
 ```

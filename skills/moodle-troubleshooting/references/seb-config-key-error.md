@@ -2,7 +2,7 @@
 
 ## Session example (2026-08-13)
 
-Adam LTITEST (user id=496) tried to access "Quiz for testing SEB" (quiz id=55) in <coursecode> via Safe Exam Browser. Access was repeatedly denied.
+<test-user> LTITEST (user id=496) tried to access "Quiz for testing SEB" (quiz=<quizid>) in <coursecode> via Safe Exam Browser. Access was repeatedly denied.
 
 ### Log entries
 
@@ -19,8 +19,7 @@ In some attempts, `receivedconfigkey` was `null` — meaning SEB sent no config 
 
 The student's Safe Exam Browser client had a stale `.seb` configuration file whose stored hash didn't match Moodle's current `savedconfigkey`. This happens when:
 1. The quiz SEB settings were regenerated on Moodle after the student downloaded the config
-2. The student copied their SEB config from a different quiz or course
-3. SEB cache wasn't refreshed
+2. The student copied their SEB config from a different quiz or course <cid>. SEB cache wasn't refreshed
 
 ### Fix
 

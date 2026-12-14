@@ -1,10 +1,6 @@
 <?php
-// Portable params (see skills/_conventions/PORTABLE.md). Override via env; defaults match a standard layout.
-$WEBROOT  = getenv('MHS_WEBROOT')  ?: '/var/www/html/public';
-$DATA_DIR = getenv('MHS_DATA_DIR') ?: '/var/www/moodledata';
-
 // campus-smtp-email batch sender.
-// Usage:  php <datadir>/.hermes/skills/moodle/campus-smtp-email/scripts/send_mail.php \
+// Usage:  php /var/www/moodledata/.hermes/skills/moodle/campus-smtp-email/scripts/send_mail.php \
 //             --from <staff-email> --from-name "<Instructor-Name>" \
 //             --subject "..." --body-file /tmp/body.txt \
 //             (--to a@x.com[,b@y.com,...] | --roster "SELECT u.id,u.firstname,u.lastname,u.email FROM ... WHERE ...")
@@ -22,7 +18,7 @@ function argv_get($name, $default = null) {
 }
 
 function smtp_send($to, $toName, $subject, $body, $from, $fromName) {
-    $HOST = '<smtp-host>'; $PORT = 587;
+    $HOST = 'smtp.cs.<domain>.edu.hk'; $PORT = 587;
     $c = @stream_socket_client("tcp://$HOST:$PORT", $e, $es, 10);
     if (!$c) return ['ok' => false, 'resp' => "CONNECT FAIL: $es", 'qid' => '-'];
     stream_set_timeout($c, 15);
@@ -35,7 +31,7 @@ function smtp_send($to, $toName, $subject, $body, $from, $fromName) {
     $okf = function ($r, $p) { return strpos($r, $p) === 0; };
 
     $rd($c);
-    if (!$okf($cmd($c, 'EHLO <coursecode>.cityu.local'), '250')) { fclose($c); return ['ok' => false, 'resp' => 'EHLO fail', 'qid' => '-']; }
+    if (!$okf($cmd($c, 'EHLO <coursecode>.<domain>.local'), '250')) { fclose($c); return ['ok' => false, 'resp' => 'EHLO fail', 'qid' => '-']; }
     if (!$okf($cmd($c, "MAIL FROM:<$from>"), '250')) { fclose($c); return ['ok' => false, 'resp' => 'MAIL fail', 'qid' => '-']; }
     if (!$okf($cmd($c, "RCPT TO:<$to>"), '250')) { fclose($c); return ['ok' => false, 'resp' => 'RCPT fail', 'qid' => '-']; }
     if (!$okf($cmd($c, 'DATA'), '354')) { fclose($c); return ['ok' => false, 'resp' => 'DATA fail', 'qid' => '-']; }
@@ -44,7 +40,7 @@ function smtp_send($to, $toName, $subject, $body, $from, $fromName) {
         "From: $fromName <$from>",
         "To: $toName <$to>",
         'Subject: =?UTF-8?B?' . base64_encode($subject) . '?=',
-        'Message-ID: <' . uniqid('hermes', true) . '@<coursecode>.<domain>>',
+        'Message-ID: <' . uniqid('hermes', true) . '@<coursecode>.<domain>.edu.hk>',
         'Date: ' . date('r'),
         'MIME-Version: 1.0',
         'Content-Type: text/plain; charset=UTF-8',
@@ -64,8 +60,8 @@ function smtp_send($to, $toName, $subject, $body, $from, $fromName) {
 global $DB;
 define('CLI_SCRIPT', true);
 define('MOODLE_INTERNAL', true);
-require($WEBROOT.'/config.php');
-require_once($WEBROOT.'/lib/setup.php');
+require('/var/www/html/public/config.php');
+require_once('/var/www/html/public/lib/setup.php');
 
 $from = argv_get('from', '<staff-email>');
 $fromName = argv_get('from-name', '<coursecode> Teaching Team');

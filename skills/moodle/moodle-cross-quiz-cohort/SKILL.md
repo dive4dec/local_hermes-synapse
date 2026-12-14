@@ -34,7 +34,7 @@ of 64 same-day starters, **3 real students** flagged (2 never did E-Quiz 3, 1 at
 ## Procedure (PHP CLI — reliable; MCP `query` is truncated/flaky here)
 
 Bootstrap: `define('CLI_SCRIPT', true); define('MOODLE_INTERNAL', true);
-require('<webroot>/config.php'); require_once('<webroot>/lib/setup.php');
+require('/var/www/html/public/config.php'); require_once('/var/www/html/public/lib/setup.php');
 global $DB; $P = $DB->get_prefix(); date_default_timezone_set('Asia/Hong_Kong');`
 
 1. **Resolve ids + scales.** `mdl_quiz` by (course, name) for both. The **threshold
@@ -76,7 +76,7 @@ global $DB; $P = $DB->get_prefix(); date_default_timezone_set('Asia/Hong_Kong');
      If the role join returns **empty**, drop a `component='core'` filter before
      concluding "no roles" (see pitfall below).
    - **Exclude helpers** by group membership — match the `helpers` group by
-     **name** (id 89 in course <cid>, verify per semester), not by id or by start time.
+     **name** (<helpergid> in course <cid>, verify per semester), not by id or by start time.
      Helpers open a week early with unlimited attempts, so off-schedule starts
      (01:23, 09:48) are normal — list them separately, don't flag them.
    - **Drop phantom LTI accounts** (see pitfall).
@@ -119,9 +119,29 @@ it is roster-with-an-account **minus** finished attempts.
    `assignments` JSON (`{"Lec":"C01","Lab":"T02",...}`). Present name | email |
    Lab/Lec. Once the quiz window has CLOSED the list is final (state the close
    time); while it's still open, note it's a snapshot.
+   **For high-stakes sittings, cross-check the MAKEUP quiz before reporting**
+   (2026-10-31, midterm non-attempters): a missed midterm may already be covered
+   by the makeup ("(makeup)" quiz in the same section). Resolve it by name and
+   LEFT JOIN `mdl_quiz_attempts` (quiz=makeupid, preview=0) for each non-attempter
+   — report "no attempt AND no makeup" as the headline, plus per-user role
+   (student vs staff). Sanity arithmetic: roster(203) − real attempts(196) = 7,
+   with the extra attempt row being a test account (`<test-user> LTITEST`, not on the
+   roster) — state the two raw numbers so the gap is auditable.
 
 Verified result (E-Quiz 4, id 63, course <cid>, closed 2026-10-04): 5 real
-students (names omitted for privacy).
+students — <Student>, <Student>, <Student>, <Student>, YERGANAT
+Miras.
+
+## Attendance variant: "attendance of quiz series N, assuming X students"
+
+Single-series headcounts (no second quiz). 2026-12-08: CE-Quiz 1–9 vs 200.
+
+1. **Quiz list:** `SELECT id, name, timeopen FROM mdl_quiz WHERE course=<cid> AND name LIKE 'CE-Quiz %' ORDER BY timeopen` — the `mdl_quiz.course` column exists; no `course_modules` join needed.
+2. **Per quiz:** `SELECT DISTINCT userid FROM mdl_quiz_attempts WHERE quiz=<id>` (flat per-quiz queries; no subqueries — they die here).
+3. **Exclude ONLY:** `helpers` group members (match by name, <helpergid> in course <cid>), known staff uids, and genuine LTITEST accounts (`lastname LIKE '%ltitest%'`). **Never filter by `auth='lti'` or idnumber/username LIKE '%test%' — the entire cohort is LTI (all 752 users in course <cid>) and the report reads 0%** (`moodle-php-cli-pitfalls` §33).
+4. **Report:** per-quiz n/N% + the average across quizzes. Raw distinct users often EXCEED N (helpers/staff also attempt) — show both raw and student-only figures so the baseline gap is auditable.
+
+Verified (course <cid>, 2026-12-08): CE-Quiz 1–9 student-only average = **98.4%** (avg headcount 196.8/200); raw distinct users ran 199–216, trending down to 177 (CE-Quiz 9, 88.5%) by the final sitting.
 
 ## Follow-up variant: "did these non-submitters attempt quiz Z?"
 
@@ -177,4 +197,4 @@ list, asked "did these students attempt CE-Quiz 4?"):
 - <coursecode> course id = 3. Quiz ids shift per semester — resolve by name.
   CE-Quiz N runs the week of Lab N; E-Quiz N runs one week earlier (see
   `moodle-cequiz-management`).
-- Helpers group = id 89 in course <cid> (verify). Lab IPs = `<lab-cidr>`.
+- Helpers group = <helpergid> in course <cid> (verify). Lab IPs = `<lab-cidr>`.

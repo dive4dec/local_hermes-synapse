@@ -18,7 +18,7 @@ Fix CE-Quiz and E-Quiz timing, group overrides, and lab session groups after res
 
 - **CE-Quiz N = Lab N = Week (N+2)** — CE-Quiz 1 is Lab1 in Week 3, CE-Quiz 2 is Lab2 in Week 4, etc.
 - **E-Quiz N runs one week before CE-Quiz N** — same week window but shifted 7 days earlier.
-- Lab0 is a demo quiz (quiz 56) with no group overrides.
+- Lab0 is a demo quiz (quiz <quizid>) with no group overrides.
 - Week 8 has no regular labs — only catch-up for CE3/CE4/CE5 Thursday sessions.
 - Week 9 is Lab6/CE6.
 
@@ -30,7 +30,7 @@ Fix CE-Quiz and E-Quiz timing, group overrides, and lab session groups after res
 | LA1–LA4 | 64, 56, 63, 70 |
 | LB1–LB3 | 62, 69, 72 |
 | LC1–LC3 | 68, 58, 77 |
-| helpers | <helpergid> |
+| helpers | 89 |
 
 ## Weekly lab schedule template
 
@@ -72,7 +72,7 @@ d. **Catch-up weeks** — CE3 (week 5) misses Thu; CE4 (week 6) misses Thu; CE5 
    - CE4 catch-up: Thu Oct 14 (Week 7)
    - CE5 catch-up: Thu Oct 22 (Week 8)
 
-e. **Helpers override** — group <helpergid>, `timeopen` = one week before quiz, `timeclose` = quiz Sunday, `timelimit=2700`, `attempts=0` (unlimited).
+e. **Helpers override** — <helpergid>, `timeopen` = one week before quiz, `timeclose` = quiz Sunday, `timelimit=2700`, `attempts=0` (unlimited).
 
 ### 3. For each E-Quiz
 
@@ -82,7 +82,7 @@ Set `timeopen` and `timeclose` to the week before the corresponding CE-Quiz. E-Q
 
 ```bash
 php script.php 2>&1
-cd <webroot> && moosh -n cache-clear
+cd /var/www/html/public && moosh -n cache-clear
 ```
 
 Always run `moosh -n cache-clear` AFTER the PHP script's own cache purge.
@@ -99,9 +99,9 @@ Always run `moosh -n cache-clear` AFTER the PHP script's own cache purge.
 ## Pitfalls
 ## Pitfalls
 - **`timelimit=0` and `attempts=0` do NOT inherit from quiz defaults** — Moodle uses those values literally for overrides. Always set them to match the quiz (2700 and 1).
-- **`userid IS NOT NULL` is NOT a "user-level override" test** — group-level lab overrides are stored with `userid=0` (not NULL). Use `o.userid > 0` for real per-user overrides and `o.groupid=91` for the teacher group. (2026-10-05: the 45 lab-group rows on CE-Quizzes all have userid=0; an `IS NOT NULL` check falsely reported them.)
-- **Stale teacher-group (g91) overrides break the cover page for teachers only** — the cover page resolves the most specific override, so a leftover g91 row (e.g. 2025 dates from a restore) makes E-Quiz/CE-Quiz cover pages show the wrong date for u494/u495 while global settings and all students show the correct window. Audit pattern: `quiz_overrides` joined to course-3 quizzes with `groupid=91 OR userid>0`. Fix = backup + delete the stale rows + `purge_caches()` + `moosh -n cache-clear` (2026-10-05, overrides 409/431/453/475/497/519 on E-Quiz 4-9).
+- **`userid IS NOT NULL` is NOT a "user-level override" test** — group-level lab overrides are stored with `userid=<uid>` (not NULL). Use `o.userid > 0` for real per-user overrides and `o.groupid=91` for the teacher group. (2026-10-05: the 45 lab-group rows on CE-Quizzes all have userid=<uid>; an `IS NOT NULL` check falsely reported them.)
+- **Stale teacher-group (g91) overrides break the cover page for teachers only** — the cover page resolves the most specific override, so a leftover g91 row (e.g. 2025 dates from a restore) makes E-Quiz/CE-Quiz cover pages show the wrong date for <uid>/<uid> while global settings and all students show the correct window. Audit pattern: `quiz_overrides` joined to course-3 quizzes with `groupid=91 OR userid>0`. Fix = backup + delete the stale rows + `purge_caches()` + `moosh -n cache-clear` (2026-10-05, overrides 409/431/453/475/497/519 on E-Quiz 4-9).
 - **Always run `moosh -n cache-clear` after PHP script** — the script's `cache_helper::purge_by_event()` alone is insufficient.
 - **Catch-up weeks** — Week 5 has no Thu, Week 6 has no Thu, Week 7 has no Thu. CE3/4/5 Thursday sessions shift to the following week's Thursday.
-- **LB2/LC2 are on Wednesday, not Thursday** — they are with <Staff-B>'s Wednesday 12:00 session.
+- **LB2/LC2 are on Wednesday, not Thursday** — they are with <Student>'s Wednesday 12:00 session.
 - **Use Moodle PHP API, not raw SQL** — always bootstrap with `define('CLI_SCRIPT', TRUE)` and `require_once('/var/www/html/config.php')`.

@@ -1,6 +1,6 @@
 ---
 name: moodle-quiz-question-review
-description: "Review and validate Moodle quizzes and their questions for correctness before/after publishing: execute CodeRunner model answers against the real test suites, verify MCQ/match/ordering answer keys, check mark sums, function-name consistency, hidden Unicode chars, LaTeX rendering, and cross-quiz question-bank leakage. Use when asked to 'check the questions and their answers', review a quiz/mock for errors, audit question quality, or verify a bank before a live exam."
+description: "Review and validate Moodle quizzes — quiz SETTINGS and their questions — before/after publishing: settings sanity vs the sibling exam (window/limits/behaviour/password/grade item), execute CodeRunner model answers against the real test suites, verify MCQ/match/ordering answer keys, check mark sums, function-name consistency, hidden Unicode chars, LaTeX rendering, and cross-quiz question-bank leakage (makeup must be 0-overlap with the real exam AND the mocks). Use when asked to 'check the settings and questions of <quiz>', review a quiz/mock for errors, audit question quality, or verify a bank before a live exam."
 ---
 
 # Moodle quiz & question-bank integrity review
@@ -12,7 +12,66 @@ missing a real bug. **Default posture: prove, don't assume; report; wait for
 explicit confirmation before changing anything** (the course-owner typically
 asks for a report first).
 
-## 0. Resolve each slot to its DEPLOYED question version FIRST (prevents the #1 false-bug)
+## 1b. Settings sanity check (when asked to review 设置/SETTINGS, not just questions)
+
+The owner routinely asks "检查设置与题目" — the question audit alone is
+incomplete. Dump the `mdl_quiz` row (full record — many settings live in columns
+you didn't think to select, e.g. `grademethod`, `reviewattempt`,
+`questionsperpage`, `navmethod`, `shuffleanswers`, `browsersecurity`) and the
+grade item, then diff against the SIBLING exam:
+
+```sql
+SELECT q.id, q.name, q.grade, q.timelimit, FROM_UNIXTIME(q.timeopen),
+       FROM_UNIXTIME(q.timeclose), q.attempts, q.preferredbehaviour,
+       q.grademethod, q.reviewattempt, q.reviewcorrectness, q.reviewmaxmarks,
+       q.reviewmarks, q.reviewspecificfeedback, q.reviewgeneralfeedback,
+       q.reviewrightanswer, q.reviewoverallfeedback, q.questionsperpage,
+       q.navmethod, q.shuffleanswers, q.password, q.browsersecurity,
+       q.sumgrades
+  FROM {quiz} q WHERE q.id IN (<this>, <sibling>);
+```
+
+- **Makeup vs real exam:** window length + offset pattern, `attempts`,
+  `grademethod`, review flags, `questionsperpage`, `navmethod`,
+  `shuffleanswers`, `browsersecurity`/SEB flags should match the real exam.
+  The `password` MAY legitimately differ (e.g. Midterm 47 = `hermes`,
+  makeup 48 = `memory`, 2026-11-20) — that is a 🟠 report item for the owner
+  to confirm the invigilator has the right password, NOT a 🔴 bug.
+- **Grade item** (look up by `itemmodule='quiz'` + `iteminstance=<quizid>` +
+  `courseid` — see `moodle-php-cli-pitfalls` §11): `grademax` == `mdl_quiz.grade`
+  (often blank/computed; gradebook max = `grade_grades.rawgrademax`),
+  `multfactor`, `gradepass`, `hidden` (0/1 flag).
+- `SUM(quiz_slots.maxmark)` should equal `quiz.sumgrades` == `quiz.grade`
+  (or scale cleanly if by-design like the E-quiz <quizid>→80 case).
+- Check `attempts` count is 0 on a not-yet-open quiz (stale/test attempts = 🔴).
+- **SEB upload-config mode (3) needs the FILE, not just the DB row.** If the
+  live exam's `requiresafeexambrowser=3`, the DB row only records the mode +
+  allowed keys — the actual SEB behaviour (startURL, URL allow-list, lockdown
+  switches) is in the uploaded `.seb` file, which you must open and verify. The
+  file lives in `mdl_files` under `component='quizaccess_seb'` /
+  `filearea='filemanager_sebconfigfile'` (NOT `component='core'`), it is an
+  Apple **plist XML** (not ZIP/JSON), an empty `browserExamKey` in the file is
+  NORMAL (Moodle injects the runtime key; allowed hashes = DB
+  `allowedbrowserexamkeys`), and `startURL` must equal the quiz's
+  `view.php?id=<cmid>`. Full procedure + false-alarm list + schema notes:
+  `references/seb-mode3-config-verification.md`.
+
+**Makeup leakage scope is WIDER than the real exam.** Makeup-takers sat the
+mocks, so the makeup must have **0 shared scored `questionbankentryid`s with
+the real exam AND with every Mock** (2026-11-20: makeup 48 vs Midterm 47 = 0
+overlap; vs all seven Mock Midterms = 0 overlap — verified in one query
+`WHERE questionbankentryid IN (<makeup entries>) AND quizid NOT IN (47,48)`).
+The shared unscored "Information" description page (qid 12781, entry 903)
+across the whole midterm family is NOT leakage (bug-pattern #6). Also:
+`COUNT(*)` on `mdl_question_attempts` for the exam/makeup qids should be 0 (brand-
+new questions) — any hits mean the bank was already used somewhere.
+**Break the count down PER-QID before concluding prior use:** a large total
+(e.g. 4,212 on the Dec-2026 exam qid set) can be ENTIRELY the shared unscored
+"Information" description page (qid 12781, present in every quiz) while every
+*scored* exam question has **0** prior attempts — `GROUP BY questionid`; a
+prior-use/leak finding only stands on a *scored* qid.
+
+## 1. Resolve each slot to its DEPLOYED question version FIRST (prevents the #1 false-bug)
 
 **The single most common way to produce a wrong "there's a bug" report is to
 evaluate a SUPERSEDED (retired) version of a question instead of the one the
@@ -69,7 +128,7 @@ version filter is wrong. **Never** join `question_versions` on
 ### Self-check before you report ANY "wrong answer key"
 
 When evaluation says a stored key disagrees with your computed truth, STOP and
-ask: *am I on the deployed version?*
+ask: *am I on the deployed version?* (see §1)
 1. List all versions of the entry: `SELECT id, questionbankentryid, version, questionid FROM question_versions WHERE questionbankentryid=<entry> ORDER BY version`.
 2. Confirm your audited qid == the deployed (latest-or-pinned) version's qid.
 3. If NOT, re-extract the deployed version and re-evaluate. **Only a
@@ -80,16 +139,21 @@ ask: *am I on the deployed version?*
 
 ## Non-negotiable process
 
-1. **Extract everything first** to JSON. Start from
+1. **Extract everything first** to JSON (after the §1b settings check). Start from
    `templates/extract_quiz.php` (parameterized:
    `php extract_quiz.php <quizid> <outtag>` → writes `<outtag>_data.json`). It
-   does the §0 deployed-version resolution, prints the slot map, extracts full
+   does the §1 deployed-version resolution, prints the slot map, extracts full
    question data (coderunner options incl. `twigall`/`templateparamslang`/
    `templateparamsevald`, every test, MCQ `mdl_question_answers`), and runs the
    hidden-char scan in one shot. Schema map: `references/moodle52-schemas.md`.
 2. **Execute every coderunner model answer against its test suite** in Python
-   (venv: `<datadir>/.hermes/venv/bin/python3`). Harness template:
-   `templates/run_model_answers.py`. Respect CodeRunner semantics
+   (venv: `/var/www/moodledata/.hermes/venv/bin/python3`). Harness template:
+   `templates/run_model_answers.py`. **Shape gotcha (2026-10-31 midterm):**
+   `extract_quiz.php` puts per-slot marks in `slotmap[].mark`, but the harness
+   reads `maxmark` off each question → `KeyError: 'maxmark'` before any tests
+   run. Merge first: `marks = {str(q['qid']): q['mark'] for q in d['slotmap']}`
+   then `q['maxmark'] = marks[str(q['qid'])]` (cast qid to str — slotmap qids
+   are ints, question qids are strings). Respect CodeRunner semantics
    (`references/moodle52-schemas.md` §Execution) — naive harnesses produce
    false failures (this session: 5 of 11 "failing" runs were harness artifacts).
 3. **Verify every non-coderunner answer key** by evaluating each option's
@@ -147,15 +211,22 @@ report were never delivered. Plan for it:
   Twig templateparams (`{{ fix }}` from a JSON blob); combinator templates
   (order = testcode THEN student answer — the 2702 "Print my info" question).
 - **Double backslashes in stored text are NOT a LaTeX bug** when the question
-  format is "Mobile" (4) — they render to single backslashes. Verify with
-  `format_text()`, never by eyeballing raw bytes.
+  format is Markdown (4) — they render to single backslashes (verified on the
+  2026 midterm: stored `\\begin{cases}` renders `\begin{cases}` to MathJax).
+  Verify with `format_text()`, never by eyeballing raw bytes. Render in the
+  QUIZ's CM context — question contexts (level 75) do NOT exist on this build
+  (`context_question::instance($qid)` throws "Can't find data record in
+  database"); use `context_module::instance($cmid)` (level 70). Pass
+  `$q->questiontextformat`, not a hardcoded `FORMAT_MOODLE`. This build
+  defines NO `FORMAT_MOBILE` constant — 4 = `FORMAT_MARKDOWN` (weblib.php:
+  0=Moodle, 1=HTML, 2=plain, 4=Markdown).
 - **Short-circuit call-counting questions** ("which evaluate to True AND call
   `check()` exactly once"): wrap `check` in a counter (redefine it in the eval
   globals so calls are tallied per option) and `eval()` each option with
   `x,y,z` bound; an option is correct iff `bool(val) is True AND calls==1`.
   If a question yields **0 correct options**, that is the signature of a
   copy-paste stem-operator mismatch among siblings sharing an option set — but
-  **apply §0 first**: confirm you are on the DEPLOYED version. On E-Quiz 3 the
+   **apply §1 first**: confirm you are on the DEPLOYED version. On E-Quiz 3 the
   short-circuit family is one entry (qbank 947, versions 3633–3639); the
   *retired* v1 (3633, `return a > b`) looked unanswerable, but the owner had
   already fixed it by re-versioning — the **deployed** latest version (3639,
@@ -204,16 +275,16 @@ report were never delivered. Plan for it:
     versions of entries 943/947 whose DEPLOYED (latest) versions (3628, 3639)
     are already correct. The pattern above is a *general* warning; the E-Quiz 3
     instances specifically were resolved by re-versioning, not by editing the
-    live key. **Do not cite 3627/3633/3634/3635 as live bugs.** Always apply
-    §0 (resolve to deployed version) before flagging any key.
+    live key. **Do not cite 3627/3633/3634/3635 as live bugs.** Always apply §1
+ (resolve to deployed version) before flagging any key.
 11. **"Random draw" illusion** (E-Quiz 3/4): if it looks like a quiz serves
     "more questions than it has slots" or "a different set per student", check
-    for the version fan-out (§0) FIRST — that is almost always the cause, not
+    for the version fan-out (§1) FIRST — that is almost always the cause, not
     question randomization. The E-Quiz series on this course are
     **fixed-slot quizzes** (17 slots; every attempt gets the same deployed
     question set). Consequently, when a flagged qid "appears in no submitted
     attempt", the usual cause is that the flagged qid is not the DEPLOYED
-    version — re-verify with §0, then re-run the impact query with the real
+    version — re-verify with §1, then re-run the impact query with the real
     deployed qid. Only after that is "no submitted attempt touched it" a
     legitimate finding.
 12. **CodeRunner question depends on files that never exist in the sandbox**
@@ -261,7 +332,7 @@ student already lost/won marks because of it. (Fixed-slot quiz: the buggy
 question appears in every attempt, so impact = the sum of `minfraction*maxmark`
 on that qid across all finished usages. Draw quiz: the qid may be absent from
 some or all attempts — 0 can mean "nobody drew it" OR "wrong qid audited";
-re-verify the deployed qid via §0 before trusting a 0.)
+re-verify the deployed qid via §1 before trusting a 0.)
 
 ```php
 // buggy qids = the question_ids with wrong keys
@@ -295,10 +366,11 @@ Notes:
   first column is `slot` (which repeats across a page) will DROP rows. Always
   `SELECT DISTINCT` into a `questionid`-keyed map, or fetch the full raw
   mapping with `get_recordset_sql()` (no keying) and build your own array.
-- **Named parameters (`:c`, `:id`) are NOT supported** by
-  `mariadb_native_moodle_database::get_records_sql` here — it throws
-  `missing param "c"`. Inline literals (the `$quizid`/`$cmid` ints are
-  server-controlled, so safe) or use `get_recordset_sql` with inline values.
+- **Named parameters (`:c`, `:id`) work in `get_records_sql` ONLY when the
+  params-array keys match the placeholder names EXACTLY** — the old
+  `missing param "c"` error was a key mismatch, not a missing feature
+  (corrected in `moodle-php-cli-pitfalls` §8b; used ~15× without failure on
+  2026-09-28). Inline literals remain simplest for small server-controlled ints.
 - **`mdl_question_multichoice` does NOT exist** in 5.2. MCQ answer choices are
   in `mdl_question_answers` (see schema ref); `mdl_qtype_multichoice_options`
   is settings-only. Using `get_record('question_multichoice', …)` →
@@ -308,8 +380,14 @@ Notes:
 - The **answer key you must flip is `mdl_question_answers.fraction`**
   (positive = correct, negative = wrong; multi-select correct set sums to 1.0).
   To flip one option: `set_field('question_answers','fraction',±0.25,'id',$aid)`.
-  Bump `mdl_question.timemodified`/`stamp` and purge `core/questiondata`
-  (+ `question_finder::get_instance()->uncache_question($qid)`) after edits.
+  After editing a question (text/answer/tests): bump `mdl_question.timemodified`
+  /`stamp`, purge `core/questiondata` (`cache::make('core','questiondata')->purge()`),
+  then `cd /var/www/html/public && moosh -n cache-clear`. ⚠️ `question_finder`
+  class DOES NOT exist on this build — `question_finder::get_instance()->
+  uncache_question($qid)` is FATAL (2026-11-20: killed a fix script mid-loop,
+  first edit committed, rest lost). The `core/questionbank` cache definition also
+  does NOT exist — `cache::make('core','questionbank')` throws "The requested
+  cache definition does not exist"; purge `core/questiondata` only.
 
 ## Verifying MCQ answer keys in Python — harness pitfalls (false alarms live here)
 
@@ -361,7 +439,8 @@ flags).
 
 ## Known false positives (do not report)
 
-- `\\` doubled backslashes in Mobile-format text (correct escaping).
+- `\\\\` doubled backslashes in Markdown-format text (correct escaping —
+  format 4 = `FORMAT_MARKDOWN` on this build; there is no Mobile format).
 - Per-test marks not summing to slot maxmark — CodeRunner auto-scales the
   award to the quiz mark; it's a hygiene smell, not a grading bug.
 - Test code calling `math.isclose` etc. — test code does its own imports.
@@ -377,12 +456,55 @@ flags).
   **"unverified in raw harness — needs a manual CodeRunner check"** — do NOT
   report it as a confirmed bug, and do NOT silently count it a confirmed pass.
   (E-Quiz 1 qid 3503 was exactly this.)
+- **Residual `<span style="display:none">…</span>` in a stem is cosmetic, not a leak.**
+  A leftover hidden math span at the end of a question (e.g. Makeup qid 12861
+  "Two decimal digits" ends with `<span style="display:none">$$x$$</span>` while
+  none of the real Midterm's 8 questions use the trick) is invisible under SEB
+  and reveals nothing. Report it as 🟡 cosmetic cleanup, not 🔴 (2026-11-20).
 - **"Internal slot marks don't sum to the quiz grade" is NOT a bug.** The
   E-Quiz series sums to **23 raw slot marks** (9×1 MCQ + 7×2 CodeRunner + 1
   unscored Information) but the grade item is on a **0–80** scale; Moodle
   auto-scales raw→gradebook (23/23 → 80/80 = 100%). Confirm it's by design with
-  `grade_grades.maxgrade == mdl_quiz.grade` (both 80) and `MAX(grade_grades.
-  rawgrade)` reaching that max. See `moodle-php-cli-pitfalls` §11.
+  `grade_grades.rawgrademax == mdl_quiz.grade` (both 80) and `MAX(grade_grades.
+  `rawgrade)` reaching that max. See `moodle-php-cli-pitfalls` §11.
+- **An exam "sharing all its questions with another quiz" is NOT automatically a leak if that other quiz is a hidden backup copy of the SAME exam.** On the Dec-2026 exam, quiz <quizid> (live Exam) and quiz <quizid> (`Exam_original_no_BEK`, `visible=0`) shared all 13 entries — but quiz <quizid> is a backup of the same paper (identical qids, same window), not a mock that pre-exposed content. Before calling a shared set a leak, identify the other quiz: a *hidden duplicate of the same exam* (same qids, `visible=0`) → NOT a leak (report 🟠 "note: a backup copy exists, ensure it stays hidden"); a *mock/makeup students already sat* → real leak. The shared unscored Information page (qid 12781) across the family is also not scored-content leakage (bug pattern #6).
+
+## Prose/typo sweep (when asked "题目本身有没有错误，比如typo")
+
+A follow-up request after the functional audit: scan the stems for surface
+typos, not just semantics. Run over the extracted JSON (`<outtag>_data.json`),
+normalise `\r\n`→`\n` first (this course's question text mixes both — 12855 is
+CRLF, the rest LF):
+- double space (visible), space before `.`/`,`/`:`, missing space around `=`
+  in prose (e.g. `|3 − 5|= 5`), double punctuation `??`, common misspellings
+  (`teh|recieve|seperat|occured|writen|funtion`), subject-verb slips
+  (`$I_0$ represent` → `represents`), trailing spaces on lines (invisible in
+  rendering — 🟡 at most).
+- The shared Information page (qid 12781) has MANY intentional double spaces in
+  its Markdown table alignment — exclude the 0-mark description slot from the
+  double-space detector or it's pure noise.
+- Report shape: visible typos = 🟡 "建议修" with exact old→new; invisible
+  (trailing space / leftover hidden span) = 🟡 "可选修". Confirm function names
+  and formula-vs-test consistency in the same pass (already §1–§4 of the main
+  process) so the owner gets one consolidated verdict.
+
+### Applying confirmed fixes (guarded in-place edit of `mdl_question.questiontext`)
+
+After the owner confirms (explicit "继续"/"fix it"):
+1. Build an edit list `[qid, old_fragment, new_fragment, label]`.
+2. For each: fetch `questiontext`, assert `substr_count($text, $old) === 1` —
+   if ≠ 1, SKIP that edit (never `str_replace` a non-unique fragment; an
+   ambiguous match can hit the wrong occurrence or a second question's text).
+3. Apply `set_field('question','questiontext',…)`, then bump
+   `timemodified` + `stamp` to `time()` for that qid.
+4. After ALL edits: purge `core/questiondata` and run `moosh -n cache-clear`.
+   (NOT `question_finder::uncache_question` — class absent, fatal; see
+   PHP-DB gotchas above.)
+5. Re-extract with `extract_quiz.php` to a fresh tag and re-run the exact
+   fragments + a `format_text()` render of each touched question to prove the
+   text landed and math still renders.
+Gotcha: `extract_quiz.php` emits `qid` as STRINGS in the JSON (`"12851"`) —
+string-compare in the verify script or every check silently prints nothing.
 
 ## Report format (course owner's preference)
 

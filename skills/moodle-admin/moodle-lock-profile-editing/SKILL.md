@@ -27,7 +27,7 @@ Each auth plugin has `field_lock_email` setting:
 
 Check which auth plugins your site uses:
 ```bash
-cd <webroot> && moosh -n php-eval "
+cd /var/www/html/public && moosh -n php-eval "
 global \$DB, \$CFG;
 echo 'Site auth: ' . \$CFG->auth . PHP_EOL;
 \$users = \$DB->get_records_sql('SELECT auth, COUNT(*) as cnt FROM mdl_user GROUP BY auth');
@@ -47,9 +47,9 @@ Code: `admin/roles/classes/define_role_table_basic.php` — the basic table clas
 
 **To set via DB:**
 ```bash
-cd <webroot> && moosh -n php-eval "
+cd /var/www/html/public && moosh -n php-eval "
 global \$DB;
-\$DB->execute('UPDATE mdl_role_capabilities SET permission = 3 WHERE roleid = 7 AND capability = ? AND contextid = 1', ['moodle/user:editownprofile']);
+\$DB->execute('UPDATE mdl_role_capabilities SET permission = 3 WHERE roleid = 7 AND capability = ? AND contextid=<ctx-main>', ['moodle/user:editownprofile']);
 purge_all_caches();
 echo 'Done';
 "
@@ -57,7 +57,7 @@ echo 'Done';
 
 - `roleid = 7` = Authenticated user
 - `permission = 3` = Prohibit
-- `contextid = 1` = system-wide
+- `contextid=<ctx-main>` = system-wide
 
 **Consequences:**
 - **No one** can edit their own profile (email, name, password, profile picture, etc.)
@@ -85,7 +85,7 @@ echo 'Done';
 ## Example: Why students can edit profiles even when Student role doesn't have editownprofile
 
 ```
-User "<student-name>":
+User "Temirlan ADAMOV":
   System: Authenticated user → moodle/user:editownprofile = Allow
   Course: Student → moodle/user:editownprofile = Not set (Inherit)
 Result: Allow (inherited from Authenticated user)

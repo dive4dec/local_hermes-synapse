@@ -42,7 +42,7 @@ $DB->update_record('<mod>', $record);
 
 The hard-fail on `substr_count !== 1` prevents double-application or silent no-ops when the same fix is retried.
 
-5. `cd <webroot> && moosh -n cache-clear`
+5. `cd /var/www/html/public && moosh -n cache-clear`
 6. **Verify rendering** — see below.
 
 ## Verifying when the live site is login-gated
@@ -66,7 +66,7 @@ echo $html;
 ## Pitfalls
 
 - **`$DB->get_fields()` and `$DB->describe_table()` are undefined** in this environment (mariadb native driver). To learn a table's columns, read the plugin's `db/install.xml` instead.
-- **Plugin path gotcha:** `config.php` is at `/var/www/html/config.php`, but plugins live under `<webroot>/mod/<mod>/` (and `<webroot>/local/...`). Don't probe `/var/www/html/mod/...` — it doesn't exist.
+- **Plugin path gotcha:** `config.php` is at `/var/www/html/config.php`, but plugins live under `/var/www/html/public/mod/<mod>/` (and `/var/www/html/public/local/...`). Don't probe `/var/www/html/mod/...` — it doesn't exist.
 - **Wrong column name = generic error:** querying a nonexistent column (e.g. `wiki_pages.suburbid` when the real column is `subwikiid`) produces the bare `!!! Error reading from database !!!` with no hint. On a read failure, suspect the column/field name first and check `install.xml`.
 - **Community wiki plugin (2025 version) schema differs from core's old one:** pages link to subwikis via `wiki_pages.subwikiid`; page *content* is NOT on `wiki_pages` (only `cachedcontent` lives there) — the editable text is in `wiki_versions` (latest `version` per `pageid`), each with its own `contentformat`. `wiki_suburbs` does not exist in this version.
 - **No pages yet ≠ broken wiki:** an unstarted collaborative wiki has 0 rows in `wiki_subwikis` and `wiki_pages` until a student creates the first page. The activity description (intro) is still fully editable and visible from the wiki's own page.

@@ -74,7 +74,7 @@ Write a PHP mysqli script and execute it.
 ### Step 3: Purge caches
 
 ```bash
-cd <webroot> && moosh -n cache-clear
+cd /var/www/html/public && moosh -n cache-clear
 ```
 
 ### Step 4: Verify
@@ -97,29 +97,29 @@ SELECT cm.id AS cmid, l.intro
 FROM mdl_course_modules cm
 JOIN mdl_label l ON l.id = cm.instance
 WHERE cm.course = <courseid>
-  AND l.intro LIKE '%<course>_25b%';  -- whatever old course slug
+  AND l.intro LIKE '%<coursecode>%';  -- whatever old course slug
 ```
 
 ### Step 2: Replace embedded paths
 
 Read the `intro` column, apply `str_replace()` for each old→new slug pair, write back via mysqli. Common replacements:
-- Hub route: `<course>_25b` → `<coursecode>`
-- JupyterBook: `<course>i25b` → `<coursecode>i26a`
-- GitHub repo: `<course>_25b` → `<coursecode>`
+- Hub route: `<coursecode>` → `<coursecode>`
+- JupyterBook: `<coursecode>` → `cs1302ai26a`
+- GitHub repo: `<coursecode>` → `<coursecode>`
 
 URL-encoded content (`%3A`, `%2F`) is still text-searchable — `LIKE` matches inside encoded hrefs.
 
 ### Canvas LTI wrapper URLs with embedded course IDs
 
 Jupyter notebook links are often wrapped through Canvas LTI:
-`https://canvas.<domain>/courses/67308/external_tools/retrieve?display=borderless&url=...<course>_25b/hub/lti/launch...`. Both the **Canvas course ID** (`67308`) and the **JupyterHub course slug** (`<course>_25b`) must be replaced. Find them:
+`https://canvas.<domain>/courses/67308/external_tools/retrieve?display=borderless&url=...<coursecode>/hub/lti/launch...`. Both the **Canvas course ID** (`67308`) and the **JupyterHub course slug** (`<coursecode>`) must be replaced. Find them:
 
 ```sql
 SELECT cm.id AS cmid, l.intro
 FROM mdl_course_modules cm
 JOIN mdl_label l ON l.id = cm.instance
 WHERE cm.course = <courseid>
-  AND l.intro LIKE '%<course>_25b%'
+  AND l.intro LIKE '%<coursecode>%'
   AND l.intro LIKE '%ipynb%';
 ```
 
@@ -159,7 +159,7 @@ echo substr_count($raw, '<kbd>') . " / " . substr_count($raw, '</kbd>') . "\n"; 
 echo "count '</kdb>': " . substr_count($raw, '</kdb>') . "\n";  // scan misspelled variants
 ```
 
-Also note: JSON tool output escapes the sparkles ✨ (U+2728) as `\u2728` — that's normal escaping, not data corruption.
+Also note: JSON tool output escapes the sparkles ✨ (U+2728) as `\<uid>` — that's normal escaping, not data corruption.
 
 ### Step 3 — Copy with correct plumbing
 

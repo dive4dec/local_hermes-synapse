@@ -1,0 +1,11 @@
+# Assign module 5.x table traps (verified 2026-12-05, Project assign id 1, course <cid>)
+
+Discovered while checking "can I help fill in Project grades + comments" (`mod/assign/view.php?id=664`).
+
+- The submission table is **`mdl_assign_submission` (SINGULAR)** — `mdl_assign_submissions` → "Table doesn't exist". Columns: `id, assignment, userid, timecreated, timemodified, timestarted, status, groupid, attemptnumber, latest`. A **group** submission carries `userid=<uid>` + `groupid` (e.g. group16/gid 311 → submission row 16).
+- Online submission text = **`mdl_assignsubmission_onlinetext`** with EXACTLY `id, assignment, submission (FK → assign_submission.id), onlinetext, onlineformat` — no component/area/itemid columns, no timestamp columns (guessing `component`/`timemodified` → Unknown column). Query: `WHERE assignment=1 AND submission=<row id>`.
+- **`mdl_assign_grades`** = `id, assignment, userid, timecreated, timemodified, grader, grade, penalty, attemptnumber` — **no groupid** column. Ungraded sentinel = **`grade = -1`** (decimal, NOT NULL); "graded" = `grade >= 0`. `timecreated` in the SELECT list trips the MCP keyword filter (CREATE) — use `SELECT *`.
+- **`mdl_assignfeedback_comments`** = `id, assignment, grade, commenttext, commentformat` — `grade` is an **FK to `mdl_assign_grades.id`**, NOT the score value. Join: `c.grade = g.id AND g.assignment = c.assignment`. Comments are HTML (`<p>…</p>`, format 1); in team mode the shared comment is stored once **per member's grade row**.
+- Rubric for the Project: definition 1, criteria ids **2 published, 3 documented, 4 functional, 5 innovative, 6 teamwork** (`mdl_gradingform_rubric_criteria`; fillings in `mdl_gradingform_rubric_fillings`).
+- Grading-state snapshot 2026-12-05: 125 `assign_grades` rows; 30 graded 5/5 (all `grader`/`usermodified` = <uid>, one ~2 h UI batch); group16 (gid 311) had only 2 of 6 member rows (both -1) and no comments.
+- Full five-store grading map + the verify-then-replicate workflow: `moodle-gradebook` → `grade the assignment live via `mdl_assign_grades` / `mdl_assign_submission` (see gradebook SKILL.md)`.

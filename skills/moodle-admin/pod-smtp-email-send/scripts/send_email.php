@@ -1,12 +1,12 @@
 <?php
-// Send an email via the open campus SMTP relay (<smtp-host>:587, no auth).
+// Send an email via the open campus SMTP relay (smtp.cs.<domain>.edu.hk:587, no auth).
 // Usage: php send_email.php <to> "<subject>" [body | @/path/to/bodyfile] [from]
 //   from defaults to the campus admin mailbox (same-domain, relay-accepted).
 // Prints the full SMTP transcript. Success = "250 2.0.0 <queueid> Message accepted for delivery".
 error_reporting(E_ALL);
 ini_set('display_errors', '1');
 
-$host = '<smtp-host>';
+$host = 'smtp.cs.<domain>.edu.hk';
 $port = 587;
 $defaultFrom = '<staff-email>';
 
@@ -57,7 +57,7 @@ $greet = rd($conn);
 echo "$greet";
 if (strpos($greet, '220') !== 0) { fwrite(STDERR, "No 220 greeting\n"); exit(1); }
 
-expect(cmd($conn, 'EHLO <coursecode>.cityu.local'), '250', 'ehlo');
+expect(cmd($conn, 'EHLO <coursecode>.<domain>.local'), '250', 'ehlo');
 expect(cmd($conn, "MAIL FROM:<$from>"), '250', 'mail from');
 expect(cmd($conn, "RCPT TO:<$to>"), '250', 'rcpt to');
 expect(cmd($conn, 'DATA'), '354', 'data');
@@ -71,7 +71,7 @@ $headers = [
     'From: ' . $from,
     'To: ' . $to,
     'Subject: ' . $subject,
-    'Message-ID: <' . uniqid('hermes', true) . '@<coursecode>.<domain>>',
+    'Message-ID: <' . uniqid('hermes', true) . '@<coursecode>.<domain>.edu.hk>',
     'Date: ' . gmdate('D, d M Y H:i:s ') . (new DateTime())->format('P'),
     'MIME-Version: 1.0',
     'Content-Type: text/plain; charset=UTF-8',

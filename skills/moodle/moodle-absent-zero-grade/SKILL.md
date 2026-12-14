@@ -77,13 +77,13 @@ wrong verification join gave false "0 steps" alarms):
 Bootstrap + run:
 ```
 define('CLI_SCRIPT', true); define('MOODLE_INTERNAL', true);
-require('<webroot>/config.php'); require_once('<webroot>/lib/setup.php');
-require_once('<webroot>/mod/quiz/locallib.php');
-require_once('<webroot>/mod/quiz/classes/quiz_attempt.php');
-require_once('<webroot>/question/engine/lib.php');
-require_once('<webroot>/question/engine/datalib.php');
+require('/var/www/html/public/config.php'); require_once('/var/www/html/public/lib/setup.php');
+require_once('/var/www/html/public/mod/quiz/locallib.php');
+require_once('/var/www/html/public/mod/quiz/classes/quiz_attempt.php');
+require_once('/var/www/html/public/question/engine/lib.php');
+require_once('/var/www/html/public/question/engine/datalib.php');
 ```
-`cd <datadir>/.hermes && timeout 300 php -d display_errors=1 /tmp/x.php`
+`cd /var/www/moodledata/.hermes && timeout 300 php -d display_errors=1 /tmp/x.php`
 
 Standard comment used (approved by instructor, 2026-09-24):
 "Marked 0: the student was absent from the lecture session where answers were
@@ -136,7 +136,7 @@ Instructor rules (2026-09-24, after two corrections — do not regress):
 - Urgent tone, factual, signed with the instructor's name.
 
 Send via the `email-student-group` / `campus-smtp-email` skills (raw ESMTP to
-`<smtp-host>:587`, From `<staff-email>`), one private email
+`smtp.cs.<domain>.edu.hk:587`, From `<staff-email>`), one private email
 per recipient, check `emailstop` first, ~1s pacing, collect `250 2.0.0 <queueid>`
 lines. Present the drafts and get explicit confirmation before sending.
 

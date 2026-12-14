@@ -63,20 +63,22 @@ $DB->insert_record('quiz_overrides', [
 
 Always purge caches after: `cache_helper::purge_by_event('all_group_overrides_added')` + `moosh -n cache-clear`.
 
-## <other-coursecode> group reference (course <other-coursecid>)
+## <coursecode> group reference (course 7)
 
 Active lab groups taught by course instructors only:
 
 | Instructor | Groups |
 |---|---|
-| <Instructor-A> | CB1, CC1, LB1, LC1, LB3, LC3, LB4 |
-| <Instructor-B> | CA1, LA1, LA2, LA3, LA4, LB2, LC2 |
+| <Staff-A> | CB1, CC1, LB1, LC1, LB3, LC3, LB4 |
+| <Staff-B> | CA1, LA1, LA2, LA3, LA4, LB2, LC2 |
 
 Other: helpers (unlimited attempts). T\* tutorial groups and stale groups (CD\*, CE\*, LD\*, LE\*, LH5, LG5, LF5, CH1, CF1, CG1) have been removed.
 
 ## Pitfalls
 
 - **Delete overrides BEFORE groups** — orphaned overrides are invisible but wasted data.
+- **`mdl_groups_members` has NO timestamp columns** (only `groupid`, `userid`) — when a member joined/left is recoverable ONLY from logstore `\core\event\group_member_added` / `group_member_removed` events (filter by `userid`; `other` often carries no groupid). Bulk LTI-roster group imports log NO per-member events, so a missing event means "came in via the silent import", not "never in the group" — the individual self-join events are the reliable late-join signal.
+- **Adding staff to a group is NOT the same as giving them report access.** A group-locked activity (CM `groupmode=1`) shows a staff user only the attempts/submissions of students who share one of THEIR groups within that grouping; a staff-only group (e.g. course-3 `helpers` <helpergid>, no students) shows the activity with ZERO attempts. To let staff see ALL of an activity: add them to the group(s) in the grouping that cover every participant (course <cid>: C01 + CA1 covered all 197 real midterm attempters), or flip the CM to `groupmode=0`/`groupingid=0` (students unaffected — they only ever see their own attempt). Full procedure + impact checklist: `moodle-mcp-db-query` pitfall 35.
 - **`$DB->get_records_sql()` fails** — iterate with `get_records()` per ID instead.
 - **`timelimit=0` / `attempts=0` do NOT inherit** — set explicit values matching the quiz defaults.
 - **Always run `moosh -n cache-clear`** after PHP script — `cache_helper::purge_by_event()` alone is insufficient.

@@ -1,9 +1,9 @@
 ---
 name: moodle-seb-template-management
-description: "Bulk-standardize SEB (Safe Exam Browser) template config across quizzes on <moodle-host> (Moodle 5.x): what template mode actually generates, the allowuserquitseb NULL trap, the required 3-cache purge, and post-change config verification. Use when switching a course's quizzes to a different SEB template (e.g. enabling URL filtering 'like quiz X'), when students report missing/mismatched SEB config after a template change, or when checking what SEB config a quiz will serve."
+description: "Bulk-standardize SEB (Safe Exam Browser) template config across quizzes on <moodle-host> (Moodle 5.x): what template mode actually generates, the allowuserquitseb NULL trap, the required 3-cache purge, and post-change config verification. Use when switching a course's quizzes to a different SEB template (e.g. enabling URL filtering 'like quiz X'), when students report missing/mismatched SEB config after a template change, when checking what SEB config a quiz will serve, or when a student reports they can't quit SEB (server-side isolation recipe)."
 ---
 
-# SEB Template Management (bulk standardization, Moodle 5.x)
+# <Student> (bulk standardization, Moodle 5.x)
 
 Complements the manually-authored `moodle-seb-quiz-access` skill (diagnosis). This one covers
 **changing** the SEB config a course's quizzes serve, done right.
@@ -13,6 +13,7 @@ Complements the manually-authored `moodle-seb-quiz-access` skill (diagnosis). Th
 - "Use the <X> SEB template / URL-filtering for all SEB quizzes in course Y, just like quiz Z"
 - Students get "Invalid SEB config key" after a template was changed (stale cache)
 - "What SEB config does quiz N actually serve?"
+- "Student can't quit SEB" / "student is stuck in SEB" — run the server-side isolation below before touching anything
 
 ## How template mode builds the config (verified from source 2026-09-14)
 
@@ -49,8 +50,8 @@ reference quiz's quit setting") and get the pick before writing.
 <?php
 define('CLI_SCRIPT', TRUE);
 define('MOODLE_INTERNAL', true);
-require('<webroot>/config.php');
-require_once('<webroot>/lib/setup.php');
+require('/var/www/html/public/config.php');
+require_once('/var/www/html/public/lib/setup.php');
 global $DB;
 
 $quizids = [...];        // from: requiresafeexambrowser = 2 rows for the course
@@ -80,9 +81,18 @@ foreach ($quizids as $qid) {
 }
 ```
 
-Also run `cd <webroot> && moosh -n cache-clear` per site standard.
+Also run `cd /var/www/html/public && moosh -n cache-clear` per site standard.
 **No daemon/server restart needed** — config + key regenerate lazily per request;
 students pick up the new config key on their next SEB launch.
+
+## "Student can't quit SEB" — server-side isolation (verified 2026-10-27, course <cid>)
+
+Goal: prove what Moodle ACTUALLY serves before changing anything (the user requires list-changes → confirm → write).
+
+1. **Audit the column** — list every `quizaccess_seb_quizsettings` row (join quiz + course for names). Only `requiresafeexambrowser = 2` (template mode) reads `allowuserquitseb`; NULL/0 there = the NULL trap fires. Upload-config (3) and manual (1) modes do NOT read the column — their `allowQuit` comes from the uploaded plist / manual bool settings. (Query gotcha: `get_records_sql` first column must be the row `id` or duplicate-valued columns collapse the result — an audit keyed on `courseid` returned 2 rows instead of 47.)
+2. **Generate the actually-served config (ground truth)** — CLI bootstrap: `config.php` + `lib/setup.php` + **`lib/filestorage/file_storage.php`** (without it: `Class "file_storage" not found` when any upload-mode row is processed). Then purge the three `quizaccess_seb` cache components, then per row: `$s = \quizaccess_seb\seb_quiz_settings::get_record(['id' => $rowid]); $xml = $s->get_config();` and grep `<key>allowQuit</key><true` / `<false`. Report the **served** `allowQuit`, not the column. (Read-only w.r.t. DB rows; the cache purge is harmless.)
+3. **Check the logs for the denial signature** — `mdl_logstore_standard_log` WHERE `component = 'quizaccess_seb'`, eventname `\quizaccess_seb\event\access_prevented`. Other-field JSON `{"reason":"Invalid SEB config key","savedconfigkey":"…","receivedconfigkey":null,"receivedbrowserexamkey":null}` = the request carried **no** SEB key at all (plain browser, or SEB launched with a stale/wrong config). Then compare `savedconfigkey` against `get_config_key_by_quiz_id($quizid)` (fresh, post-purge): identical → server-side consistent → the fault is on the student's machine: re-download the quiz's SEB config and relaunch SEB (force-quit SEB locally first if truly stuck).
+4. **2026-10-27 state (reference for next audit):** all 24 template-mode course-3 quizzes have `allowuserquitseb=1` and serve `allowQuit=TRUE`; course 2's quizzes are upload-config mode with allowQuit-true plists. **0 quizzes served FALSE**; no quit password or `userconfirmquit=0` anywhere. That day's heavy `access_prevented` flood (CE-Quiz 3/5, Mock Midterms 20A–25B, Midterm) was students off-campus during E-Quiz 6 sending no key — student-side, not a config regression. The per-quiz saved keys matched freshly-computed keys; rows' `timemodified` (2026-09-04 → 2026-10-14) predated the events.
 
 ## Pitfalls
 

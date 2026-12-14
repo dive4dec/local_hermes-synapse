@@ -3,7 +3,7 @@
 ## Why a prototype may not be found even when the database is correct
 
 Code Runner's `get_prototype()` calls a **private** `prototype_contexts()` method to determine which contexts to search. For Moodle 5.2+, this uses `question_bank_helper` and only searches:
-1. The frontpage question bank context (contextid=12)
+1. The frontpage question bank context (contextid=<ctx-main>)
 2. Question bank activity instances linked to the course
 
 It does **NOT** automatically search the course-level question bank context (contextlevel=50).

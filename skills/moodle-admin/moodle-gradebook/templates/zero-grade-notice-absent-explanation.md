@@ -35,6 +35,6 @@ Regards,
 ---
 
 Per-question variant (student present but failed to explain ONE question, e.g.
-"Jiacheng HE failed to explain Question 16"): same shape, cite the specific question by
+"<Student-N> failed to explain Question 16"): same shape, cite the specific question by
 number, "the mark for that question (<k> marks) is set to 0", same final sentence.
 Subject: E-Quiz <N> — Question <k> mark set to 0. (Used 2026-10-07.)

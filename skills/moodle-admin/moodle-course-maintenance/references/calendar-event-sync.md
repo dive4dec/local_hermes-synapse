@@ -20,7 +20,7 @@ Two corollaries:
 `quiz_refresh_events($courseid, $instance)` → `quiz_update_events($quiz)`: rebuilds that quiz's events from current settings. It diffs against the old events, so unchanged times/overrides/priorities are untouched — only names/descriptions get rewritten. There is no single "refresh all events" call in this flow; loop per quiz:
 
 ```php
-require_once('<webroot>/mod/quiz/lib.php');
+require_once('/var/www/html/public/mod/quiz/lib.php');
 foreach ($quizids as $qid) {
     $quiz = $DB->get_record('quiz', ['id' => $qid], '*', MUST_EXIST);
     quiz_refresh_events($courseid, $quiz);

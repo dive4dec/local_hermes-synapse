@@ -1,13 +1,9 @@
 <?php
-// Portable params (see skills/_conventions/PORTABLE.md). Override via env; defaults match a standard layout.
-$WEBROOT  = getenv('MHS_WEBROOT')  ?: '/var/www/html/public';
-$DATA_DIR = getenv('MHS_DATA_DIR') ?: '/var/www/moodledata';
-
 /**
  * Moodle quiz per-question (per-slot) completion status.
  *
  * Usage: php question_progress.php <quizid> <slot> [courseid]
- * Example: php question_progress.php 58 2 3   (CE-Quiz 1, slot 2, course 3)
+ * Example: php question_progress.php <quizid> <slot> <courseid>   (quiz, slot, course)
  *
  * Classifies every student who started the quiz into:
  *   answered   — slot reached a terminal state (complete/gradedright/gradedwrong/submitted)
@@ -15,7 +11,7 @@ $DATA_DIR = getenv('MHS_DATA_DIR') ?: '/var/www/moodledata';
  *   not reached— only `todo` steps so far (still on an earlier question / mid-attempt)
  *
  * ENVIRONMENT ASSUMPTIONS (verified <coursecode> / Moodle 5.2 fork, 2026-09-14):
- *  - webroot <webroot>, run as www-data (cd <datadir>/.hermes first).
+ *  - webroot /var/www/html/public, run as www-data (cd /var/www/moodledata/.hermes first).
  *  - quiz_attempts.uniqueid == question_usages.id  (the attempt->usage link).
  *  - question_attempts.questionusageid + .slot + .questionid.
  *  - question_attempt_steps.questionattemptid == question_attempts.id; state column is `state`
@@ -24,8 +20,8 @@ $DATA_DIR = getenv('MHS_DATA_DIR') ?: '/var/www/moodledata';
  */
 define('CLI_SCRIPT', true);
 define('MOODLE_INTERNAL', true);
-require($WEBROOT.'/config.php');
-require_once($WEBROOT.'/lib/setup.php');
+require('/var/www/html/public/config.php');
+require_once('/var/www/html/public/lib/setup.php');
 global $DB;
 
 if ($argc < 3) {

@@ -1,5 +1,5 @@
 <?php
-// Batch ESMTP sender for the pod relay (<smtp-host>:587, no auth).
+// Batch ESMTP sender for the pod relay (smtp.cs.<domain>.edu.hk:587, no auth).
 // KNOWN-GOOD — proven in production (13/13 delivered, 2026-09-28).
 //
 // SETUP: edit $recipients, $subject, bodyFor(), $logf.
@@ -8,14 +8,14 @@
 // The log file is opened BEFORE any socket I/O: its absence proves the
 // script never ran (answer to "did you send it?": no).
 
-$HOST='<smtp-host>'; $PORT=587;
+$HOST='smtp.cs.<domain>.edu.hk'; $PORT=587;
 $from='<staff-email>'; $fromName='<Instructor-Name>';
 $subject='SUBJECT HERE';
 $logf='/tmp/batch_send_log.txt';
 
 // [uid, first_name, lab_section, email] — uid is for your own audit trail.
 $recipients = [
-  [123, 'First', 'T02', '<student-email>'],
+  [123, 'First', 'T02', '<staff-email>'],
 ];
 
 function bodyFor($first, $lab) {
@@ -54,7 +54,7 @@ foreach ($recipients as $i => $r) {
     "From: $fromName <$from>",
     "To: $toName <$to>",
     "Subject: $subjectB64",
-    'Message-ID: <'.uniqid('<coursecode>',true).'@<coursecode>.<domain>>',
+    'Message-ID: <'.uniqid('<coursecode>',true).'@<coursecode>.<domain>.edu.hk>',
     'Date: '.date('r'),
     'MIME-Version: 1.0',
     'Content-Type: text/plain; charset=UTF-8',
@@ -70,7 +70,7 @@ foreach ($recipients as $i => $r) {
       if (!$c) { throw new Exception("CONNECT FAIL: $es"); }
       stream_set_timeout($c,15);
       readReply($c);
-      if (!ok(cmd($c,'EHLO <coursecode>.cityu.local'),'250')) throw new Exception('EHLO fail');
+      if (!ok(cmd($c,'EHLO <coursecode>.<domain>.local'),'250')) throw new Exception('EHLO fail');
       if (!ok(cmd($c,"MAIL FROM:<$from>"),'250'))   throw new Exception('MAIL fail');
       if (!ok(cmd($c,"RCPT TO:<$to>"),'250'))       throw new Exception('RCPT fail (likely 550/unknown addr)');
       if (!ok(cmd($c,'DATA'),'354'))                 throw new Exception('DATA fail');

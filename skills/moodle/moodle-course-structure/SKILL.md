@@ -44,7 +44,7 @@ foreach ($cms as $cm) {
 
 The quiz edit form reads `$this->_cm` — `groupmode`/`groupingid` are on the **`course_modules`** record. Setting them on the `quiz` table has no effect. This explains UI/DB "mismatches" where the form shows a grouping the quiz table doesn't have.
 
-- `groupmode`: 0 = No groups, 1 = Visible groups, 2 = Separate groups
+- `groupmode`: 0 = No groups, 1 = **Separate** groups, 2 = **Visible** groups (constants NOGROUPS=0 / SEPARATEGROUPS=1 / VISIBLEGROUPS=2). ⚠️ An earlier version of this skill had 1=visible / 2=separate — that was REVERSED and nearly misdiagnosed the 2026-11-21 wiki case (user set "visible groups" in the UI, DB showed `groupmode=2`, and `wiki_user_can_view` treats 2 as the read-all mode — everything was already correct). Cross-check when unsure: the CE/Midterm quiz group-locks run at `groupmode=1` (separate).
 - To change:
   ```php
   $DB->set_field('course_modules', 'groupmode', 1, ['id' => $cmid]);
@@ -73,7 +73,7 @@ Activities move with their topic automatically: `course_modules.section` stores 
 Chain the cache clear into the same command line as the script — the user has had to remind repeatedly:
 
 ```bash
-php /tmp/script.php 2>&1 && cd <webroot> && moosh -n cache-clear
+php /tmp/script.php 2>&1 && cd /var/www/html/public && moosh -n cache-clear
 ```
 
 Afterwards re-run a read-only verification script that prints the final state (group list, section order, override table) and confirms it matches intent before reporting done.
@@ -84,29 +84,63 @@ The per-group **midterm venue + invigilator** labels live in the **orphan sectio
 
 The venue labels are `label` activities, **group-gated via `course_modules.availability`** (a `{"type":"group","id":<gid>}` rule), one per exam group. Map (label cmid = `course_modules.id`; label row id = `cm.instance`):
 
-- cmid **122** = group **m1** (gid 47) — Venue **LI 4109**
-- cmid **123** = group **m2** (gid 48) — Venue **LI 4208**
+- cmid **122** = group **m1** (gid 47) — Venue **YEUNG B7701**
+- cmid **123** = group **m2** (gid 48) — Venue **YEUNG G7510**
 - cmid **124** = group **m3** (gid 49)
 - cmid **125** = group **m4** (gid 51)
 - cmid **126** = group **m5** (gid 52)
 - cmid **127** = group **m6** (gid 53)
 - cmid **128** = group **m7** (gid 76)
-- cmid **129** = **grouping 6** (not a single group)
+- cmid **129** = **grouping 6** (SEN/special — gid 395 group s3) — Venue **YEUNG B7530**
 - cmid **121** = profile-gated (`firstname=Test` AND `lastname=Student`) — the sample/placeholder card, not a real group
-- cmid 118 = hidden "exam rules" page; cmid 119 = hidden intro label; cmid 120 = red "no venue arranged" warning
+- cmid=<qbank-cmid> = hidden "exam rules" page; cmid=<qbank-cmid> = hidden intro label; cmid=<qbank-cmid> = red "no venue arranged" warning
 
 Label format (moodle format 0, HTML):
 ```
 <ul><li>Venue: <strong>LI 4109</strong></li>
 <li>Invigilators: <strong>NAME (Chief)</strong></li></ul>
 ```
-(When a second invigilator is named, format as `<strong>CHIEF (Chief), SECOND</strong>`.)
+(When a second invigilator is named, format as `<strong>CHIEF (Chief), SECOND</strong>`; 2026-10-27 format for 2+ extra: `<strong>CHIEF (Chief), SECOND, THIRD</strong>`.)
 
-**To update invigilators for a group:** find the cmid whose availability `group.id` = the group's `groups.id`; read `label.intro` via `JOIN {label} ON label.id = cm.instance` (key on **label id**, not cmid); `str_replace` the `Invigilators: ... (Chief), ...` placeholder (must appear exactly once — verify `substr_count==1`); `set_field('label','intro',...)` + bump `label.timemodified`; then `purge_caches()`. ⚠️ `core\output\cacheable::reset_cm_content_hash` does NOT exist on this build (throws "Class not found") — use `purge_caches()` (or `moosh -n cache-clear`).
+**To update invigilators for a group:** find the cmid whose availability `group.id` = the group's `groups.id`; read `label.intro` via `JOIN {label} ON label.id = cm.instance` (key on **label id**, not cmid); `str_replace` the `Invigilators: ... (Chief), ...` placeholder (must appear exactly once — verify `substr_count==1`); `set_field('label','intro',...)` + bump `label.timemodified`; then `purge_caches()`. ⚠️ `core\output\cacheable::reset_cm_content_hash` does NOT exist on this build (throws "Class not found") — use `purge_caches()` (or `moosh -n cache-clear`). When a chief/invigilator is REPLACED (not just appended), state the outgoing name in the change list for confirmation. **Venues/invigilators are per-sitting** — only the cmid→group-gate map is stable; the label `name` and `Venue:` line change each exam (e.g. 2026 Sem A: YEUNG B7701/G7510/B7530), so diff the whole label, not just the invigilators line. Invigilators may legitimately be first-name-only ("Oscar", "Dylan") when the user's table says so — store as given; full names may or may not resolve in `mdl_user` (e.g. <Student> <uid>, <Student> <uid> do; "<Student>"/"Oscar"/"Dylan" didn't).
+
+## Rule 7: SEN exam timeclose buffer (recurring per assessment)
+When a fixed-window assessment gets a date (midterm, final exam), SEN students
+(group **s3** = gid 395, course <cid>) need `timeclose` set on their user-level
+`quiz_overrides` rows: **timeclose = session start + the student's own extended
+timelimit + 15 min buffer** (per-student, NOT a flat close). Procedure, roster,
+limits, override-id anchors, and the id-verification guard: `set exam overrides live via `mdl_quiz_overrides` (user-level + group-level)`.
+Workflow: list exact (override id, userid, new timeclose) → confirm → apply →
+`moosh -n cache-clear` → verify via MCP. <Student-E> (<uid>) is in s3 but has NO timelimit
+overrides → no timeclose needed unless user says otherwise (confirmed 2026-10-27).
+
+## Rule 8: "Students can't see other groups' pages" — wiki group visibility (Project Presentation Page, 2026-11-21)
+
+When a teacher sets a wiki to visible groups and students report "I can't see other
+groups' work": (1) verify `course_modules.groupmode`/`groupingid` (visible = **2**);
+(2) check the module code, not just the DB — `mod/wiki/locallib.php::wiki_user_can_view`
+says for VISIBLEGROUPS: *"Everybody can read all wikis — only view capability needed"*,
+so nothing is permission-blocked. The usual real causes, in order:
+- **Stale cache** — a groupmode change made "just now" is invisible to students until
+  `moosh -n cache-clear`. This is the first fix to offer.
+- **The wiki UI has no "list of all groups" screen.** Opening the activity shows ONLY
+  the subwiki of the group selected in the top Group dropdown; to browse another group's
+  page, pick that group in the dropdown and re-open the activity. The fix is often a
+  one-line instruction in the wiki intro, not a settings change.
+- **Dropdown showing non-project groups (m1/C01…)** means the user was looking at a
+  DIFFERENT activity (e.g. the Project assignment has `groupmode=0` → dropdown lists all
+  the student's groups) or stale cache. A grouping-restricted activity's dropdown lists
+  only the student's groups that are IN that grouping (verified: Usman <uid> ∈ {m1, C01,
+  T01, group99} → wiki dropdown correctly showed only group99).
+- This build (Moodle 5.x): per-group subwikis live in **`mdl_wiki_subwikis`**
+  (`wikiid, groupid, …`; main page = negative groupid), and `mdl_wiki_pages.subwikiid`
+  links pages to subwikis. `mdl_wiki` has NO `subpages`/`description` columns (intro/
+  introformat instead); `mdl_wiki_pages` has NO `groupid`/`canprint`/`candownload`
+  columns — probe before selecting.
 
 ## Deployment reference
 
 - User workflow for all of the above: **list the exact changes, wait for explicit confirmation, then apply.**
-- Courses: <course>_25b (id=2), <coursecode> (id=3), <other-coursecode> (id=7).
-- CE-Quiz quizzes: course 2 → 19–37 (demo 19, CE odds 21–37); course <other-coursecid> → 192–210 (demo 192, CE evens 194–210); course <cid> → 56–74 (demo 56, CE evens 58–74).
-- User's Obsidian vault: `<datadir>/.hermes/obsidian-vault/` — when the user says "write it to obsidian", write a `.md` note there (do not go hunting for the path).
+- Courses: <coursecode> (id=2), <coursecode> (id=3), <coursecode> (id=7).
+- CE-Quiz quizzes: course 2 → 19–37 (demo 19, CE odds 21–37); course 7 → 192–210 (demo 192, CE evens 194–210); course <cid> → 56–74 (demo 56, CE evens 58–74).
+- User's Obsidian vault: `/var/www/moodledata/.hermes/obsidian-vault/` — when the user says "write it to obsidian", write a `.md` note there (do not go hunting for the path).

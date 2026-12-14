@@ -1,4 +1,4 @@
-# Zero-out recipe (verified 2026-10-07, <coursecode>, quiz 63/64)
+# Zero-out recipe (verified 2026-10-07, <coursecode>, quiz <quizid>/64)
 
 Working script shape. Two modes: whole-attempt (loop all scored slots) and
 single-slot. Both end with the same sumgrades refresh + recompute.
@@ -7,10 +7,10 @@ single-slot. Both end with the same sumgrades refresh + recompute.
 ```php
 <?php
 define('CLI_SCRIPT', true); define('MOODLE_INTERNAL', true);
-require('<webroot>/config.php'); require_once('<webroot>/lib/setup.php');
+require('/var/www/html/public/config.php'); require_once('/var/www/html/public/lib/setup.php');
 global $DB;
-require_once('<webroot>/mod/quiz/locallib.php');
-require_once('<webroot>/mod/quiz/classes/quiz_attempt.php');
+require_once('/var/www/html/public/mod/quiz/locallib.php');
+require_once('/var/www/html/public/mod/quiz/classes/quiz_attempt.php');
 
 $QUIZID = 63; $grader = 494; // <Instructor-Name>
 $comment = 'Mark set to 0: student was not present when sampled to explain the E-Quiz 4 submission. See course email dated 2026-10-07.';
@@ -71,10 +71,10 @@ Same, but:
 
 ## After the batch
 ```php
-require_once('<webroot>/lib/gradelib.php');
+require_once('/var/www/html/public/lib/gradelib.php');
 grade_regrade_final_grades($courseid);
 ```
-then in the shell: `cd <webroot> && moosh -n cache-clear`.
+then in the shell: `cd /var/www/html/public && moosh -n cache-clear`.
 
 ## Verification (independent MCP read, never the same PHP process)
 ```sql
@@ -98,5 +98,9 @@ Expected: `mangrwrong` state, `-mark` = 0, comment text present. All four
 aggregate fields (sumgrades, quiz_grades, rawgrade, finalgrade) must agree.
 
 ## Run
-`cd <datadir>/.hermes && php /tmp/<script>.php 2>&1 | grep -v REQUEST_URI`
+`cd /var/www/moodledata/.hermes && php /tmp/<script>.php 2>&1 | grep -v REQUEST_URI`
 (Run as www-data; the PHP bootstrap in config.php does the DB wiring.)
+
+## Pitfalls found in the field (2026-10-27, quiz <quizid>)
+- **Grade item table is `grade_items` (plural)** on this build — `$DB->get_record('grade_item', …)` dies with a bare `!!! Error reading from database !!!` and no SQL detail. A zeroing script's backup step must use `grade_items`. To find such failures, install `set_exception_handler(function($e){ fwrite(STDERR, get_class($e).': '.$e->getMessage()."\n"); foreach(array_slice($e->getTrace(),0,12) as $i=>$f){ fwrite(STDERR, "[$i] ".($f['class']??'').($f['type']??'').($f['function']??'?')." @ ".($f['file']??'?').":".($f['line']??'?')."\n"); } exit(2); });` — the trace lands on the exact `$DB->get_record` line.
+- **`mdl_quiz_grades.grade` / `gg.rawgrade` are POINTS, not a percentage**, when the gradebook item has `grademax != 100` (<coursecode> E-Quiz items use `grademax=80`). 16.5/23 on the quiz → stored `57.39` (= 16.5/23 × 80). That is correct, not a desync — before "fixing" a mismatch, check `SELECT grademax FROM mdl_grade_items WHERE itemmodule='quiz' AND iteminstance=<quizid>` and recompute expected = sumgrades/quizmax × grademax.

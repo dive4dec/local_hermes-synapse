@@ -7,11 +7,11 @@ description: "Fixes missing Code Runner prototype errors by importing prototype 
 
 ## When to use this skill
 
-Trigger when Code Runner questions show: *"Broken question (missing or duplicate prototype 'python3_<course>_prototype'). Cannot be run."*
+Trigger when Code Runner questions show: *"Broken question (missing or duplicate prototype 'python3_<coursecode>_prototype'). Cannot be run."*
 
 This happens when:
 - A `--template` backup was used (excludes system-level prototypes)
-- The prototype lived at the system level (`CR_PROTOTYPES` category, id=2, contextid=12)
+- The prototype lived at the system level (`CR_PROTOTYPES` category, id=2, contextid=<ctx-main>)
 - The restore doesn't include system-level questions
 
 ## Context matters for course-level prototypes
@@ -44,9 +44,9 @@ mdl_question_coderunner_options
 
 A naive `INSERT INTO mdl_question` only creates the question row but misses `question_bank_entries` and `question_versions`, so the join returns 0 results.
 
-## Fix: Complete SQL Insert via `moosh sql-run`
+## Fix: Complete <Student> via `moosh sql-run`
 
-All commands use `moosh -p <webroot> -n sql-run "..."`.
+All commands use `moosh -p /var/www/html/public -n sql-run "..."`.
 
 ### Step 1: Delete any stale placeholder
 
@@ -65,7 +65,7 @@ moosh sql-run "
 INSERT INTO mdl_question (parent, name, questiontext, questiontextformat,
   generalfeedback, generalfeedbackformat, defaultmark, penalty, qtype, length,
   stamp, timecreated, timemodified, createdby, modifiedby)
-VALUES (0, 'python3_<course>_prototype', '# Prototype of python3 for <course>', 0,
+VALUES (0, 'python3_<coursecode>_prototype', '# Prototype of python3 for <coursecode>', 0,
   '', 0, 1, 0, 'coderunner', 1, 'manual-$(date +%s)', UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 2, 2)
 "
 ```
@@ -89,7 +89,7 @@ INSERT INTO mdl_question_coderunner_options (questionid, coderunnertype, prototy
   extractcodefromjson, templateparamslang, templateparamsevalpertry, templateparamsevald,
   twigall, uiplugin, attachments, attachmentsrequired, maxfilesize, displayfeedback,
   giveupallowed)
-VALUES (NEW_QUESTION_ID, 'python3_<course>_prototype', 1, 0, 0, 2, 0, 18, 100, '# YOUR CODE HERE',
+VALUES (NEW_QUESTION_ID, 'python3_<coursecode>_prototype', 1, 0, 0, 2, 0, 18, 100, '# YOUR CODE HERE',
   1, '10, 20, ...', 1, 'YOUR_TEMPLATE_HERE', 1, 0,
   '|YOUR_TEST_SPLITTER|ms', 'python3', 'EqualityGrader', 1, 1, 'None', 0, '{}',
   0, 'ace', 0, 0, 10240, 1, 0)
@@ -137,7 +137,7 @@ VALUES (4274, 0, 'test_code', 'stdin_text', 'expected_output', 1, 'SHOW', 0, 1)
 moosh php-eval "
 \$coursectx = context_course::instance(COURSE_ID);
 \$qtype = new qtype_coderunner();
-echo var_export(\$qtype->get_prototype('python3_<course>_prototype', \$coursectx, true), true);
+echo var_export(\$qtype->get_prototype('python3_<coursecode>_prototype', \$coursectx, true), true);
 "
 ```
 
@@ -157,7 +157,7 @@ WHERE qv.version = (SELECT MAX(v.version) FROM mdl_question_versions v
   WHERE be.id = qbe.id)
 AND qco.prototypetype != 0
 AND qc.contextid IN (1, 12)
-AND qco.coderunnertype = 'python3_<course>_prototype'
+AND qco.coderunnertype = 'python3_<coursecode>_prototype'
 "
 ```
 
@@ -166,7 +166,7 @@ AND qco.coderunnertype = 'python3_<course>_prototype'
 Code Runner's `get_prototype()` calls a **private** `prototype_contexts()` method to determine which contexts to search. This is the most critical concept for understanding why a prototype may not be found even when the database is correct.
 
 For **Moodle 5.2+** (when `qtype_coderunner_util::using_mod_qbank()` returns true), `prototype_contexts()` uses `question_bank_helper` and only searches:
-1. The **frontpage question bank** context (contextid=12)
+1. The **frontpage question bank** context (contextid=<ctx-main>)
 2. Any **question bank activity instances** linked to the course
 
 It does **NOT** automatically search the course-level question bank context (contextlevel=50). A prototype placed in a course-level category may not be found — you must check which contexts are actually searched.
@@ -192,7 +192,7 @@ moosh sql-run "UPDATE mdl_question_categories SET contextid = SEARCHED_CONTEXT_I
 
 ### Why course-level prototypes still work
 
-In Moodle 5.2+, each course may have question bank activity instances whose contexts **do** appear in the search list. The course-level context (e.g., contextid=18 for <course>_25b) often IS in the list because it's the context of the default question bank. But a fresh course may only have context IDs like 609, 616, etc. — so always verify.
+In Moodle 5.2+, each course may have question bank activity instances whose contexts **do** appear in the search list. The course-level context (e.g., contextid=<ctx-main> for <coursecode>) often IS in the list because it's the context of the default question bank. But a fresh course may only have context IDs like 609, 616, etc. — so always verify.
 
 ### No conflict between same-named prototypes in different courses
 
@@ -255,7 +255,7 @@ moosh sql-run "UPDATE mdl_question_coderunner_options SET prototypetype=1 WHERE 
 7. **Context search mismatch** — for Moodle 5.2+, `prototype_contexts()` may not include the course-level context. Always verify which contexts are actually searched and place your prototype category in one of them.
 8. **OPcache** — after inserting, PHP-FPM may still return cached "not found". Clear Moodle cache via `moosh cache-clear`. If that's insufficient, PHP-FPM needs a restart (may require pod restart in Kubernetes).
 9. **`iscombinatortemplate=1` does NOT hide questions** when `prototypetype=1` or `prototypetype=2`. The user's working course prototypes use `prototypetype=2` AND `iscombinatortemplate=1` and are found by `get_prototype()` without issue. Only `prototypetype=2` controls UI visibility (hidden). `iscombinatortemplate=1` is required for the prototype template to function correctly.
-10. **Category parent and contextid must be in the same context tree** — a question category's `parent` must be a category that shares the same `contextid`. If parent category has `contextid=510` but child category has `contextid=609`, Moodle will not display the child's questions. Always verify:
+10. **Category parent and contextid must be in the same context tree** — a question category's `parent` must be a category that shares the same `contextid`. If parent category has `contextid=<ctx-main>` but child category has `contextid=<ctx-main>`, Moodle will not display the child's questions. Always verify:
     ```sql
     SELECT qc.id, qc.name, qc.contextid, qc.parent, pc.contextid AS parent_contextid
     FROM mdl_question_categories qc

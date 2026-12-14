@@ -1,20 +1,20 @@
 # Verified XML-import creation run (2026-10-22)
 
-Created **category `<cat-new>` (ref 668) `<coursecode> Exam 26/27 Sem A`** (parent top=`<top-cat>`, ctx `<ctx-main>`, sortorder 999) + **question `<q-new>` (ref 12797) `count_vowels`** (entry ref 6586, v1 ready, cat `<cat-new>`) — zero corruption. Read-back DB rows were byte-identical in shape to the reference q4072.
+Created **category <cat-id> `<coursecode> Exam 26/27 Sem A`** (parent top=179, ctx <ctx-main>, sortorder 999) + **question 12797 `count_vowels`** (entry 6586, v1 ready, cat <cat-id>) — zero corruption. Read-back DB rows were byte-identical in shape to the reference q4072.
 
 ## Bootstrap (works)
 
 ```php
 define('CLI_SCRIPT', true); define('MOODLE_INTERNAL', true);
-require('<webroot>/config.php'); require_once('<webroot>/lib/setup.php');
-require_once('<webroot>/question/format.php');
-require_once('<webroot>/question/format/xml/format.php');
-require_once('<webroot>/question/engine/bank.php');
-require_once('<webroot>/lib/questionlib.php');
+require('/var/www/html/public/config.php'); require_once('/var/www/html/public/lib/setup.php');
+require_once('/var/www/html/public/question/format.php');
+require_once('/var/www/html/public/question/format/xml/format.php');
+require_once('/var/www/html/public/question/engine/bank.php');
+require_once('/var/www/html/public/lib/questionlib.php');
 global $DB, $USER, $COURSE;
-$USER = $DB->get_record('user', ['id' => <author-uid>]);   // bank author (ref 3; NOT <other-uid>/494, the LTI duplicate)
-$COURSE = get_course(<cid>);
-$context = context_module::instance(<qbank-cmid>);          // course <cid> qbank activity (ctx <ctx-main>)
+$USER = $DB->get_record('user', ['id' => 3]);      // u3 = <staff-id> bank author (NOT <uid>, the LTI duplicate)
+$COURSE = get_course(3);
+$context = context_module::instance(101);          // course-3 qbank activity (ctx <ctx-main>)
 $contexts = new core_question\local\bank\question_edit_contexts($context);
 ```
 
@@ -132,7 +132,7 @@ Take `MAX(id)` snapshots of `question_categories/question_bank_entries/question_
 
 ## Post-import verification (run after every creation)
 
-1. Read back: `question_categories` (name/parent=`<top-cat>`/contextid=`<ctx-main>`/sortorder), `question_versions`+`question_bank_entries` (v1 ready, nextversion=2), `question` (name/qtype/defaultmark/format), `question_coderunner_options` (diff non-null values against reference), `question_coderunner_tests` (testcode/display/useasexample/mark).
+1. Read back: `question_categories` (name/parent=179/contextid=<ctx-main>/sortorder), `question_versions`+`question_bank_entries` (v1 ready, nextversion=2), `question` (name/qtype/defaultmark/format), `question_coderunner_options` (diff non-null values against reference), `question_coderunner_tests` (testcode/display/useasexample/mark).
 2. Sanity-check the test expectations with real Python (venv) BEFORE importing — expected values must be verified, not guessed.
-3. `cd <webroot> && moosh -n cache-clear`.
+3. `cd /var/www/html/public && moosh -n cache-clear`.
 4. Definitive functional test = bank UI **Check** button (CLI `grade_response()` cannot — see SKILL.md pitfalls). If Check shows a failure, fix in place (appends v2; v1 stays as history).

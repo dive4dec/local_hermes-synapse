@@ -1,6 +1,6 @@
 # Per-question quiz manual override (mark + comment) — full recipe
 
-Worked session: 2026-09-22, zeroing E-Quiz 2 (quiz 59, <coursecode>) for one
+Worked session: 2026-09-22, zeroing E-Quiz 2 (quiz <quizid>, <coursecode>) for one
 student (absent from the sampled-answer explanation; owner required all 16
 scored questions marked 0 **with an explanatory comment**). The mechanism is
 stock Moodle's question-engine manual grade — the same code path the
@@ -90,10 +90,10 @@ stock Moodle's question-engine manual grade — the same code path the
 
 ```php
 define('CLI_SCRIPT', true); define('MOODLE_INTERNAL', true);
-require('<webroot>/config.php'); require_once('<webroot>/lib/setup.php');
+require('/var/www/html/public/config.php'); require_once('/var/www/html/public/lib/setup.php');
 global $DB;
-require_once('<webroot>/mod/quiz/locallib.php');
-require_once('<webroot>/mod/quiz/classes/quiz_attempt.php');
+require_once('/var/www/html/public/mod/quiz/locallib.php');
+require_once('/var/www/html/public/mod/quiz/classes/quiz_attempt.php');
 
 $attemptobj = \mod_quiz\quiz_attempt::create($attemptid);
 $usageid    = $attemptobj->get_uniqueid();          // == question_attempts.questionusageid
@@ -156,6 +156,15 @@ then `recompute_final_grade()` on a fresh attempt object + save usage; confirm
 call it on the attempt object (it persists + recomputes). Equivalent result,
 more moving parts — prefer the `manual_grade()` loop.
 
+## ⚠️ Build delta (verified 2026-12-10, final-exam zeroing batch 230 — 67 questions / 40 students): SIMPLE direct-load path, no reflection needed
+For BATCH per-question overrides the reflection approach above is unnecessary:
+1. Load the usage directly: `question_engine::load_questions_usage_by_activity($usageid)` (`$usageid` = `quiz_attempts.uniqueid`). `question_engine` lives in `question/engine/lib.php` and is **NOT autoloaded** — `require_once($CFG->dirroot.'/question/engine/lib.php');` (bare `question_engine` → "Class not found").
+2. `$quba->manual_grade($slot, $comment, 0, FORMAT_HTML);` + `question_engine::save_questions_usage_by_activity($quba);` — `$mark` is **absolute** (0 of maxmark); the step lands as `mangrwrong`, fraction 0.
+3. **sumgrades is NOT updated by the manual path, and `recompute_final_grade()` reads sumgrades FROM THE DB** — recomputing right after save is a no-op on the total (first pilot: step wrote fine, total stayed 95.33). Fix it explicitly: `set_field('quiz_attempts','sumgrades', $dbSumgrades - $recordedMarksLost, ['id'=>$attemptId])` from the PRE-FETCHED recorded marks, THEN recompute.
+4. Recompute via the PUBLIC calculator (no reflection): `require_once($CFG->dirroot.'/mod/quiz/locallib.php')` (recompute calls `quiz_rescale_grade()`), then `(new mod_quiz\quiz_settings($quizRow,$cmRow,$courseRow))->get_grade_calculator()->recompute_final_grade($uid)` — ctor needs ALL THREE rows.
+5. VERIFY through a separate connection: per student `sumgrades == quiz_grades.grade`; per question a `mangr%` step at fraction 0 AND a step-data comment row whose `name` is **`-comment` (leading dash)** — `WHERE name='comment'` matches nothing and fakes a total miss (first verification pass read 0/67).
+6. `moosh -n cache-clear`; report before/after totals. Cross-ref: this flow is the zeroing step of the `coderunner-hardcode-audit` skill.
+
 ## ⚠️ Build delta (verified 2026-10-06, CE-Quiz 4 zero-out) — `recompute_final_grade()` is PROTECTED and does NOT touch `sumgrades`
 In this Moodle 5.x build the recipe above needs two changes or you end up with a
 **desync: per-question manual marks = 0 but the total/gradebook still show full marks**:
@@ -212,7 +221,7 @@ Expect 2 rows (a `-mark` and a `-comment`) per scored question attempt. For an e
 - **Skip description slots** (the 0-mark Information page) — marking them is
   harmless but pointless; `manual_grade` on a 0-max question has no mark field.
 - **Attribute the action**: pass the grader's uid (e.g. 2 = admin /
-  <staff-username>) as the `$userid` in `manual_grade()` so the step audit trail
+  <Instructor-Name>) as the `$userid` in `manual_grade()` so the step audit trail
   credits the right person.
 - Raw vs gradebook scale: `sumgrades`/`quiz_grades.grade`/`grade_grades.rawgrade`
   all end up 0 here, but for partial overrides remember the gradebook max is

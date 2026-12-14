@@ -1,8 +1,4 @@
 <?php
-// Portable params (see skills/_conventions/PORTABLE.md). Override via env; defaults match a standard layout.
-$WEBROOT  = getenv('MHS_WEBROOT')  ?: '/var/www/html/public';
-$DATA_DIR = getenv('MHS_DATA_DIR') ?: '/var/www/moodledata';
-
 /**
  * Moodle quiz student-status cohorts (read-only).
  *
@@ -16,7 +12,7 @@ $DATA_DIR = getenv('MHS_DATA_DIR') ?: '/var/www/moodledata';
  * Plus: "submitted, grade pending" (submitted but gradebook grade not computed yet).
  *
  * ENVIRONMENT ASSUMPTIONS (verified <coursecode> / course 3):
- *  - Moodle webroot <webroot>, run as www-data.
+ *  - Moodle webroot /var/www/html/public, run as www-data.
  *  - LTI plugin table mdl_ltigroups_roster(courseid, eid, userid, assignments).
  *  - quiz_attempts uses `sumgrades` (NOT sumgrade); that column is on the
  *    QUESTION mark scale, NOT quiz.grade — do not compute % from it directly.
@@ -24,8 +20,8 @@ $DATA_DIR = getenv('MHS_DATA_DIR') ?: '/var/www/moodledata';
  */
 define('CLI_SCRIPT', true);
 define('MOODLE_INTERNAL', true);
-require($WEBROOT.'/config.php');
-require_once($WEBROOT.'/lib/setup.php');
+require('/var/www/html/public/config.php');
+require_once('/var/www/html/public/lib/setup.php');
 global $DB;
 
 if ($argc < 3) {
@@ -141,7 +137,7 @@ usort($B, fn($x, $y) => strcmp($x['name'], $y['name']));
 // ---------- 8. Cohort C: roster without Moodle account ----------
 $C = [];
 $roster = $DB->get_records_sql(
-    "SELECT eid, assignments FROM {ltigroups_roster} WHERE courseid = $courseid AND (userid IS NULL OR userid = 0)"
+    "SELECT eid, assignments FROM {ltigroups_roster} WHERE courseid = $courseid AND (userid IS NULL OR userid = :uid)"
 );
 foreach ($roster as $r) {
     $a = json_decode($r->assignments, true);

@@ -18,14 +18,15 @@ resources to support mitigation." Do NOT draft the "come and explain" variant
 even if another skill or an earlier email in /tmp suggests it. Also: no
 AI-misuse / expulsion / learning-concern framing in these notices — no
 accusation without decisive evidence; the heavier instruments (formal warning
-with expulsion language, expulsion-style conversation email) are separate things the
+with expulsion language, <Student-C>-style conversation email) are separate things the
 user commissions explicitly with their own template.
 
 Approved email shape (short, factual, final):
+**Time reference:** the user corrects "Today in class" → **"Yesterday in class"** when the sampling happened the previous day (confirm the actual sampling date; use Today/Yesterday/A relative date accordingly).
 ```
 Dear <first name>,
 
-Today in class I sampled several students to explain their submissions on
+Yesterday in class I sampled several students to explain their submissions on
 <E-Quiz N>, and you were not present when you were asked.
 
 Since no explanation was given, the mark for <E-Quiz N> (your recorded score
@@ -81,3 +82,4 @@ Subject: `E-Quiz 4 — mark set to 0` (whole) / `E-Quiz 4 — Question 16 mark s
 - These notices are the user's approved final-word instrument; if a student
   later does show up and explain, that is a new user decision, not something
   the email promises.
+- **Question-name/quiz mismatch (2026-10-27, CE-Quiz 6 vs E-Quiz 6 case):** when the user says "failed to explain question X on <Quiz N>", verify X is actually in THAT quiz's pool before listing changes: `SELECT DISTINCT q.name FROM mdl_question_attempts qa JOIN mdl_question q ON q.id = qa.questionid WHERE qa.questionusageid IN (SELECT uniqueid FROM mdl_quiz_attempts WHERE quiz = <id>)`. E-Quiz N and CE-Quiz N are sibling quizzes with DIFFERENT question pools — a named question may live in the sibling ("Bell number" 2-mark question was in E-Quiz 6 quiz <quizid>, not CE-Quiz 6 quiz <quizid> which had only 4 questions). If it's in a different quiz, present the discrepancy and exactly what you'd zero where, and WAIT for confirmation — never silently pick the sibling quiz.
